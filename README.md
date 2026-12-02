@@ -1,10 +1,14 @@
 # ActiveFocus
 
+English | [日本語](README.ja.md)
+
 ActiveFocus is a Windows 11 tray utility that shows which window has keyboard focus. It highlights the active window or monitor with a click-through overlay. The self-contained build runs without administrator rights or a separate .NET runtime installation.
 
 ## Run ActiveFocus
 
-Extract the Windows x64 ZIP and run `ActiveFocus.exe`. Right-click the notification area icon to open Settings, pause, or exit.
+1. Open the repository’s **Releases** page on GitHub and select the latest release.
+2. Under **Assets**, download `ActiveFocus-win-x64.zip`. The optional `ActiveFocus-win-x64.zip.sha256` file contains the checksum for verifying the download.
+3. Extract the ZIP and run `ActiveFocus.exe`. Right-click the notification area icon to open Settings, pause, or exit.
 
 ## Build and run (Windows)
 
@@ -24,7 +28,22 @@ Distribute the publish directory as a ZIP (exe and LICENSE). Native runtime comp
 
 ## Settings
 
-ActiveFocus creates `%LOCALAPPDATA%\ActiveFocus\settings.json` on first run. Right-click the tray icon and choose **Settings…**. **Apply** stores and applies your changes while keeping the dialog open. **Save** also closes the dialog. **Cancel** discards edits made since the last Apply. To edit the JSON manually, open `%LOCALAPPDATA%\ActiveFocus` in File Explorer and restart ActiveFocus after editing. The same location is used with `dotnet run`. The initial defaults are Window / Glow / blue / 20 px / 70% / 0 ms delay / 200 ms fade. Enable TraceFocus to record process names, HWNDs and classes (not window titles). Errors and optional traces are written locally to `%LOCALAPPDATA%\ActiveFocus\activefocus.log`. Logging is best effort; old logs rotate at about 2 MB.
+ActiveFocus creates `%LOCALAPPDATA%\ActiveFocus\settings.json` on first run. Right-click the tray icon and choose **Settings…**. **Apply** stores and applies your changes while keeping the dialog open. **Save** also closes the dialog. **Cancel** discards edits made since the last Apply. To edit the JSON manually, open `%LOCALAPPDATA%\ActiveFocus` in File Explorer and restart ActiveFocus after editing. The same location is used with `dotnet run`.
+
+| Setting | JSON key | Default | Description |
+| --- | --- | --- | --- |
+| **Highlight** | `Mode` | Active window | Active window (`Window`) highlights the focused window. Active monitor (`Monitor`) highlights the monitor containing it. |
+| **Style** | `Style` | Top glow | Top glow (`Glow`) draws a fading band along the top edge. Full border (`Border`) draws a solid outline around all four edges. |
+| **Color** | `Color` | `#397BFF` | Highlight color. Choose it with the color picker or enter a `#RRGGBB` value in JSON. |
+| **Thickness (px)** | `Thickness` | 20 px | Height of the glow band or width of the border. Range 1–60 px. |
+| **Glow opacity (%)** | `Opacity` | 70% | Maximum opacity of the glow. Range 1–100%. Applies to Top glow. |
+| **Polling interval (ms)** | `Interval` | 100 ms | How often ActiveFocus checks for changes while the highlight is stable. Range 50–1,000 ms. Shorter intervals check more frequently. |
+| **Glow corner radius (−1 for auto)** | `CornerRadius` | `-1` (auto) | Rounds the glow to match the active window’s top corners. Use `-1` for automatic detection, `0` for square corners, or `1`–`40` for a custom radius at 100% scaling. Applies when using Top glow with Active window. |
+| **Focus delay (ms)** | `FocusDelay` | 0 ms | How long a newly detected target must remain active before highlighting begins. Range 0–2,000 ms. `0` adds no delay after detection. |
+| **Glow fade-in (ms)** | `FadeIn` | 200 ms | Time for the glow to reach its configured opacity. Range 0–2,000 ms. `0` disables the fade-in. Applies to Top glow. |
+| **Log focus changes** | `TraceFocus` | Off | Records process names, window handles (HWNDs), and window classes in the local log. Window titles are omitted. |
+
+Errors and optional focus traces are written to `%LOCALAPPDATA%\ActiveFocus\activefocus.log`. The log rotates at about 2 MB.
 
 ## GitHub Actions
 
