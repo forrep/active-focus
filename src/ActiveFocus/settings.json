@@ -1,0 +1,12 @@
+{
+  "Mode": "Window",
+  "Style": "Glow",
+  "Thickness": 14,
+  "Color": "#397BFF",
+  "Opacity": 70,
+  "Interval": 100,
+  "CornerRadius": -1,
+  "FocusDelay": 50,
+  "FadeIn": 160,
+  "TraceFocus": false
+}
