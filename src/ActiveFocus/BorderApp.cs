@@ -81,7 +81,7 @@ namespace ActiveFocus {
         const uint WS_POPUP = 0x80000000;
         const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040, SWP_NOOWNERZORDER = 0x0200;
         readonly IntPtr[] bars = new IntPtr[4];
-        readonly string className = "LocalFocus_" + Guid.NewGuid().ToString("N");
+        readonly string className = "ActiveFocus_" + Guid.NewGuid().ToString("N");
         int thickness;
         Color color;
         int interval, opacity, cornerRadius, focusDelay, fadeIn;

@@ -1,6 +1,10 @@
-# ActiveFocus — .NET migration starter
+# ActiveFocus
 
-Experimental Windows 11 tray utility migrated from the PowerShell V7 implementation. Highlights the active window or monitor using a click-through overlay. No PowerShell, elevation, or external NuGet packages required at runtime for the self-contained build.
+ActiveFocus is a Windows 11 tray utility that shows which window has keyboard focus. It highlights the active window or monitor with a click-through overlay. The self-contained build runs without administrator rights or a separate .NET runtime installation.
+
+## Run ActiveFocus
+
+Extract the Windows x64 ZIP and run `ActiveFocus.exe`. Right-click the notification area icon to open Settings, pause, or exit.
 
 ## Build and run (Windows)
 
@@ -9,8 +13,6 @@ Install the .NET 10 SDK, then from the repository root:
 ```powershell
 dotnet run --project src/ActiveFocus/ActiveFocus.csproj
 ```
-
-Exit the PowerShell edition first. Right-click the tray icon to open Settings, pause, or exit.
 
 ## Publish
 
@@ -30,7 +32,7 @@ Push this directory's contents to a repository with a main branch. The workflow 
 
 ## Limitations
 
-This is a migration starter, not a verified release. The source was extracted from the V7 script and reviewed statically; neither compilation nor Windows GUI tests have been performed in the preparation environment. Verify mixed DPI, focus transitions, start menu, notifications, task tray, startup, and quitting on Windows 11. No startup installer is included. Confirm the project name before public distribution. GitHub Actions versions use major tags for readability; pin audited full commit SHAs for stronger release integrity.
+ActiveFocus is experimental. Mixed-DPI displays and interactions with Windows shell surfaces such as Start and notifications still need broader testing. No startup installer is included.
 
 ## License
 

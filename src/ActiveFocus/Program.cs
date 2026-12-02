@@ -10,8 +10,8 @@ internal static class Program
     static void Main()
     {
         ApplicationConfiguration.Initialize();
-        // Keep the PowerShell edition's mutex so the two editions cannot run together.
-        using var mutex = new Mutex(false, @"Local\ActiveFocus-PowerShell");
+        // Allow one ActiveFocus instance per Windows session.
+        using var mutex = new Mutex(false, @"Local\ActiveFocus");
         bool ownsMutex = false;
         try
         {
