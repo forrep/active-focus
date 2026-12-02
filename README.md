@@ -49,6 +49,16 @@ Errors and optional focus traces are written to `%LOCALAPPDATA%\ActiveFocus\acti
 
 Push this directory's contents to a repository with a main branch. The workflow builds on Windows for pushes, pull requests and manual runs. Artifacts are downloadable from Actions. Pushing a tag such as v0.1.0 creates a GitHub Release with the ZIP and its SHA-256 checksum, subject to repository policy allowing the workflow's release job to write contents. The initial binary is unsigned.
 
+### Tag a release
+
+Update `<Version>` in [ActiveFocus.csproj](src/ActiveFocus/ActiveFocus.csproj) using `major.minor.patch` and commit the release changes. From the repository root, run:
+
+```powershell
+$tag = powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\New-ReleaseTag.ps1
+```
+
+The script reads the committed version and creates an annotated tag (for example, `v0.1.0`) on the current commit. When ready to publish, push `main` and then push the tag with `git push origin $tag`.
+
 ## Limitations
 
 ActiveFocus is experimental. Mixed-DPI displays and interactions with Windows shell surfaces such as Start and notifications still need broader testing. No startup installer is included.

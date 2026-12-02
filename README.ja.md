@@ -57,6 +57,16 @@ dotnet publish src/ActiveFocus/ActiveFocus.csproj -c Release -r win-x64 --self-c
 
 `v0.1.0` のようなタグをプッシュすると、リポジトリのポリシーがリリースジョブに書き込みを許可している場合、ZIP と SHA-256 チェックサムを含む GitHub Release が作成されます。初期の配布バイナリは未署名です。
 
+### リリースタグを作成する
+
+[ActiveFocus.csproj](src/ActiveFocus/ActiveFocus.csproj) の `<Version>` を `major.minor.patch` 形式で更新し、リリースに含める変更をコミットします。リポジトリのルートで次のコマンドを実行します。
+
+```powershell
+$tag = powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\New-ReleaseTag.ps1
+```
+
+スクリプトはコミット済みのバージョンを読み取り、現在のコミットに注釈付きタグ（例 `v0.1.0`）を作ります。公開するときは `main` をプッシュしてから、`git push origin $tag` でタグをプッシュします。
+
 ## 制限事項
 
 ActiveFocus は試験段階です。拡大率が異なる複数のディスプレイや、スタートメニュー・通知などの Windows シェルとの組み合わせには、追加の動作確認が必要です。Windows 起動時の自動起動を設定するインストーラーは付属していません。
