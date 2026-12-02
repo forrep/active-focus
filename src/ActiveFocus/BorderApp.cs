@@ -30,6 +30,9 @@ namespace ActiveFocus {
         }
         [UnmanagedFunctionPointer(CallingConvention.Winapi)]
         delegate IntPtr WindowProc(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+        delegate void WinEventProc(IntPtr hook, uint eventType, IntPtr hwnd, int objectId,
+            int childId, uint eventThread, uint eventTime);
         [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
         struct WNDCLASS {
             public uint style;
@@ -39,6 +42,10 @@ namespace ActiveFocus {
             [MarshalAs(UnmanagedType.LPWStr)] public string lpszMenuName, lpszClassName;
         }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")]
+        static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr module,
+            WinEventProc callback, uint processId, uint threadId, uint flags);
+        [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
         [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
@@ -80,6 +87,8 @@ namespace ActiveFocus {
         const uint ExStyle = 0x00000008 | 0x00000020 | 0x00000080 | 0x00080000 | 0x08000000;
         const uint WS_POPUP = 0x80000000;
         const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040, SWP_NOOWNERZORDER = 0x0200;
+        const uint EVENT_SYSTEM_MOVESIZESTART = 0x000A, EVENT_SYSTEM_MOVESIZEEND = 0x000B;
+        const uint WINEVENT_OUTOFCONTEXT = 0;
         readonly IntPtr[] bars = new IntPtr[4];
         readonly string className = "ActiveFocus_" + Guid.NewGuid().ToString("N");
         int thickness;
@@ -96,6 +105,8 @@ namespace ActiveFocus {
         bool glowMode, windowMode;
         Settings settings;
         WindowProc proc; // Keep the native callback alive until all windows are destroyed.
+        WinEventProc moveSizeProc;
+        IntPtr moveSizeHook, movingWindow;
         IntPtr instance, brush;
         bool registered, visible, paused, editingSettings;
         RECT last;
@@ -167,9 +178,29 @@ namespace ActiveFocus {
                 try { Update(); UpdateTimerInterval(); }
                 catch (Exception ex) { AppLog.Error(ex); Application.ExitThread(); }
             };
+            // Out-of-context notifications arrive on this UI thread.
+            moveSizeProc = HandleMoveSize;
+            moveSizeHook = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND,
+                IntPtr.Zero, moveSizeProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+            if (moveSizeHook == IntPtr.Zero)
+                AppLog.Write("Could not register window move/resize notifications.");
             timer.Start();
             Update();
             UpdateTimerInterval();
+        }
+        void HandleMoveSize(IntPtr hook, uint eventType, IntPtr hwnd, int objectId,
+            int childId, uint eventThread, uint eventTime) {
+            if (hwnd == IntPtr.Zero || objectId != 0 || childId != 0) return;
+            if (eventType == EVENT_SYSTEM_MOVESIZESTART) {
+                if (hwnd != GetForegroundWindow()) return;
+                movingWindow = hwnd;
+                candidateEligible = false;
+                if (visible) HideBars();
+            } else if (eventType == EVENT_SYSTEM_MOVESIZEEND && movingWindow == hwnd) {
+                movingWindow = IntPtr.Zero;
+                // Recheck focus and geometry on the next tick using the usual delay and fade.
+                timer.Interval = Math.Min(interval, 16);
+            }
         }
         void OpenSettings() {
             if (editingSettings) return;
@@ -430,6 +461,11 @@ namespace ActiveFocus {
                 return;
             }
             IntPtr foreground = GetForegroundWindow();
+            if (movingWindow != IntPtr.Zero) {
+                if (foreground == movingWindow) return;
+                // Focus can leave a window that closes during a move.
+                if (foreground != IntPtr.Zero) movingWindow = IntPtr.Zero;
+            }
             int now = Environment.TickCount;
             bool changed = foreground != observedForeground;
             if (changed) {
@@ -487,6 +523,7 @@ namespace ActiveFocus {
             last = r; lastRadius = radius; lastForeground = foreground; lastRefresh = now; visible = true;
         }
         public void Dispose() {
+            if (moveSizeHook != IntPtr.Zero) UnhookWinEvent(moveSizeHook);
             if (timer != null) { timer.Stop(); timer.Dispose(); }
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             trayIcon?.Dispose();
@@ -497,6 +534,7 @@ namespace ActiveFocus {
             if (registered) UnregisterClass(className, instance);
             if (brush != IntPtr.Zero) DeleteObject(brush);
             GC.KeepAlive(proc);
+            GC.KeepAlive(moveSizeProc);
         }
     }
 }

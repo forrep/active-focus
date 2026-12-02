@@ -10,6 +10,8 @@ ActiveFocus is a Windows 11 tray utility that shows which window has keyboard fo
 2. Under **Assets**, download `ActiveFocus-win-x64.zip`. The optional `ActiveFocus-win-x64.zip.sha256` file contains the checksum for verifying the download.
 3. Extract the ZIP and run `ActiveFocus.exe`. Right-click the notification area icon to open Settings, pause, or exit.
 
+The highlight hides while you drag or resize the active window and reappears when you finish.
+
 ## Build and run (Windows)
 
 Install the .NET 10 SDK, then from the repository root:
