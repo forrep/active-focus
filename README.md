@@ -18,11 +18,11 @@ Exit the PowerShell edition first. Use the tray icon to pause, switch mode or ex
 dotnet publish src/ActiveFocus/ActiveFocus.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o out/publish
 ```
 
-Distribute the publish directory as a ZIP (exe, settings.json, and LICENSE). Native runtime components may be extracted by .NET when the exe starts. No separate runtime installation is needed. The exe can also run without settings.json using defaults. Do not enable trimming for this WinForms app.
+Distribute the publish directory as a ZIP (exe and LICENSE). Native runtime components may be extracted by .NET when the exe starts. No separate runtime installation is needed. Do not enable trimming for this WinForms app.
 
 ## Settings
 
-Edit settings.json next to the exe and restart the app. For `dotnet run`, edit src/ActiveFocus/settings.json. Tray changes are temporary. The initial defaults are Window / Glow / blue / 14 px / 70% / 50 ms delay / 160 ms fade. Enable TraceFocus to record process names, HWNDs and classes (not window titles). Errors and optional traces are written locally to `%LOCALAPPDATA%\ActiveFocus\activefocus.log`. Logging is best effort; old logs rotate at about 2 MB.
+ActiveFocus creates `%LOCALAPPDATA%\ActiveFocus\settings.json` on first run. Open `%LOCALAPPDATA%\ActiveFocus` in File Explorer, edit `settings.json`, then restart the app. The same location is used with `dotnet run`. Tray changes are temporary. The initial defaults are Window / Glow / blue / 20 px / 70% / 0 ms delay / 200 ms fade. Enable TraceFocus to record process names, HWNDs and classes (not window titles). Errors and optional traces are written locally to `%LOCALAPPDATA%\ActiveFocus\activefocus.log`. Logging is best effort; old logs rotate at about 2 MB.
 
 ## GitHub Actions
 

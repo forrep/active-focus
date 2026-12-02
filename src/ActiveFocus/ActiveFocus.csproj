@@ -8,9 +8,10 @@
     <Nullable>disable</Nullable>
     <PublishTrimmed>false</PublishTrimmed>
     <AssemblyName>ActiveFocus</AssemblyName>
+    <ApplicationIcon>ActiveFocus.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <None Update="settings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="ActiveFocus.Tray.ico" LogicalName="ActiveFocus.Tray.ico" />
     <None Include="../../LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 </Project>

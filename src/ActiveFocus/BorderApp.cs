@@ -99,6 +99,7 @@ namespace ActiveFocus {
         int lastRefresh, lastRadius;
         Timer timer;
         NotifyIcon tray;
+        Icon trayIcon;
         ContextMenuStrip menu;
         ToolStripMenuItem monitorItem, windowItem, pauseItem, glowItem, borderItem;
 
@@ -153,8 +154,11 @@ namespace ActiveFocus {
             exitItem.Click += delegate { Application.ExitThread(); };
             menu.Items.AddRange(new ToolStripItem[] {monitorItem, windowItem, new ToolStripSeparator(), glowItem, borderItem, new ToolStripSeparator(), pauseItem, exitItem});
             UpdateMenu();
+            using (var iconStream = typeof(BorderApp).Assembly.GetManifestResourceStream("ActiveFocus.Tray.ico")) {
+                trayIcon = new Icon(iconStream, SystemInformation.SmallIconSize);
+            }
             tray = new NotifyIcon();
-            tray.Icon = SystemIcons.Information; tray.Text = "ActiveFocus"; tray.ContextMenuStrip = menu; tray.Visible = true;
+            tray.Icon = trayIcon; tray.Text = "ActiveFocus"; tray.ContextMenuStrip = menu; tray.Visible = true;
             timer = new Timer(); timer.Interval = interval;
             timer.Tick += delegate {
                 try { Update(); UpdateTimerInterval(); }
@@ -449,6 +453,7 @@ namespace ActiveFocus {
         public void Dispose() {
             if (timer != null) { timer.Stop(); timer.Dispose(); }
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
+            trayIcon?.Dispose();
             if (menu != null) menu.Dispose();
             foreach (IntPtr bar in bars) if (bar != IntPtr.Zero) DestroyWindow(bar);
             if (glow != IntPtr.Zero) DestroyWindow(glow);
