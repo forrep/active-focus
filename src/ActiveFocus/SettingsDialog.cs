@@ -27,7 +27,6 @@ internal sealed class SettingsDialog : Form
         StartPosition = FormStartPosition.CenterScreen;
         MaximizeBox = false;
         MinimizeBox = false;
-        ShowIcon = false;
 
         var layout = new TableLayoutPanel
         {

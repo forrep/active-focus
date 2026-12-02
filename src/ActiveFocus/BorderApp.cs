@@ -168,9 +168,7 @@ namespace ActiveFocus {
             pauseItem.Click += delegate { paused = !paused; pauseItem.Checked = paused; candidateEligible = false; if (paused) HideBars(); };
             exitItem.Click += delegate { Application.ExitThread(); };
             menu.Items.AddRange(new ToolStripItem[] {settingsItem, pauseItem, new ToolStripSeparator(), exitItem});
-            using (var iconStream = typeof(BorderApp).Assembly.GetManifestResourceStream("ActiveFocus.Tray.ico")) {
-                trayIcon = new Icon(iconStream, SystemInformation.SmallIconSize);
-            }
+            trayIcon = LoadAppIcon(SystemInformation.SmallIconSize);
             tray = new NotifyIcon();
             tray.Icon = trayIcon; tray.Text = "ActiveFocus"; tray.ContextMenuStrip = menu; tray.Visible = true;
             timer = new Timer(); timer.Interval = interval;
@@ -187,6 +185,10 @@ namespace ActiveFocus {
             timer.Start();
             Update();
             UpdateTimerInterval();
+        }
+        static Icon LoadAppIcon(Size size) {
+            using var stream = typeof(BorderApp).Assembly.GetManifestResourceStream("ActiveFocus.ico");
+            return new Icon(stream, size);
         }
         void HandleMoveSize(IntPtr hook, uint eventType, IntPtr hwnd, int objectId,
             int childId, uint eventThread, uint eventTime) {
@@ -208,7 +210,8 @@ namespace ActiveFocus {
             try {
                 HideBars();
                 candidateEligible = false;
-                using var dialog = new SettingsDialog(settings, ApplySettings);
+                using var dialogIcon = LoadAppIcon(SystemInformation.IconSize);
+                using var dialog = new SettingsDialog(settings, ApplySettings) { Icon = dialogIcon };
                 dialog.ShowDialog();
             } finally { editingSettings = false; }
         }

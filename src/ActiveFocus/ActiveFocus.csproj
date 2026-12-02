@@ -12,7 +12,7 @@
     <ApplicationIcon>ActiveFocus.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="ActiveFocus.Tray.ico" LogicalName="ActiveFocus.Tray.ico" />
+    <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="ActiveFocus.ico" />
     <None Include="../../LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 </Project>
