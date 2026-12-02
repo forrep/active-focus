@@ -4,6 +4,8 @@ English | [日本語](README.ja.md)
 
 ActiveFocus is a Windows 11 tray utility that shows which window has keyboard focus. It highlights the active window or monitor with a click-through overlay. The self-contained build runs without administrator rights or a separate .NET runtime installation.
 
+![File Explorer with a blue ActiveFocus glow along the top edge of the active window](docs/images/active-window-glow.png)
+
 ## Run ActiveFocus
 
 1. Open the repository’s **Releases** page on GitHub and select the latest release.
