@@ -44,6 +44,9 @@ namespace ActiveFocus {
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
         [DllImport("user32.dll", EntryPoint="GetMonitorInfoW")] static extern bool GetMonitorInfo(IntPtr mon, ref MONITORINFO info);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd, out RECT r);
+        [DllImport("user32.dll")] static extern int FillRect(IntPtr dc, ref RECT r, IntPtr brush);
+        [DllImport("user32.dll")] static extern bool InvalidateRect(IntPtr hwnd, IntPtr r, bool erase);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
@@ -79,10 +82,10 @@ namespace ActiveFocus {
         const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040, SWP_NOOWNERZORDER = 0x0200;
         readonly IntPtr[] bars = new IntPtr[4];
         readonly string className = "LocalFocus_" + Guid.NewGuid().ToString("N");
-        readonly int thickness;
-        readonly Color color;
-        readonly int interval, opacity, cornerRadius, focusDelay, fadeIn;
-        readonly bool traceFocus;
+        int thickness;
+        Color color;
+        int interval, opacity, cornerRadius, focusDelay, fadeIn;
+        bool traceFocus;
         IntPtr observedForeground;
         string observedClass = "", observedProcess = "";
         bool candidateEligible, candidateReady;
@@ -90,10 +93,11 @@ namespace ActiveFocus {
         IntPtr glow;
         int glowWidth, glowHeight, glowRadius, glowAlpha = -1;
         IntPtr glowDC, glowBitmap, glowPrevious;
-        bool glowMode;
+        bool glowMode, windowMode;
+        Settings settings;
         WindowProc proc; // Keep the native callback alive until all windows are destroyed.
         IntPtr instance, brush;
-        bool registered, visible, paused, windowMode;
+        bool registered, visible, paused, editingSettings;
         RECT last;
         IntPtr lastForeground;
         int lastRefresh, lastRadius;
@@ -101,33 +105,39 @@ namespace ActiveFocus {
         NotifyIcon tray;
         Icon trayIcon;
         ContextMenuStrip menu;
-        ToolStripMenuItem monitorItem, windowItem, pauseItem, glowItem, borderItem;
 
-        BorderApp(bool windowMode, int thickness, Color color, int interval, bool glowMode, int opacity, int cornerRadius, int focusDelay, int fadeIn, bool traceFocus) {
-            this.windowMode = windowMode; this.thickness = thickness; this.color = color; this.interval = interval;
-            this.glowMode = glowMode; this.opacity = opacity; this.cornerRadius = cornerRadius;
-            this.focusDelay = focusDelay; this.fadeIn = fadeIn; this.traceFocus = traceFocus;
+        BorderApp(Settings settings) => SetSettings(settings);
+
+        void SetSettings(Settings settings) {
+            this.settings = settings;
+            windowMode = Settings.Is(settings.Mode, "Window");
+            glowMode = Settings.Is(settings.Style, "Glow");
+            color = ColorTranslator.FromHtml(settings.Color);
+            thickness = settings.Thickness;
+            interval = settings.Interval;
+            opacity = settings.Opacity;
+            cornerRadius = settings.CornerRadius;
+            focusDelay = settings.FocusDelay;
+            fadeIn = settings.FadeIn;
+            traceFocus = settings.TraceFocus;
         }
-        public static void Run(bool windowMode, int thickness, Color color, int interval, bool glowMode, int opacity, int cornerRadius, int focusDelay, int fadeIn, bool traceFocus) {
+        internal static void Run(Settings settings) {
             // Per-monitor DPI aware v2, so coordinates remain physical pixels even with mixed DPI.
             IntPtr previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
             if (previous == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
             try {
-                using (BorderApp app = new BorderApp(windowMode, thickness, color, interval, glowMode, opacity, cornerRadius, focusDelay, fadeIn, traceFocus)) {
-                    app.Initialize();
-                    Application.Run();
-                }
+                using var app = new BorderApp(settings);
+                app.Initialize();
+                Application.Run();
             } finally { SetThreadDpiAwarenessContext(previous); }
         }
         void Initialize() {
             instance = GetModuleHandle(null);
-            uint rgb = (uint)(color.R | (color.G << 8) | (color.B << 16));
-            brush = CreateSolidBrush(rgb);
-            if (brush == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
+            brush = CreateBorderBrush(color);
             proc = HandleMessage;
             WNDCLASS wc = new WNDCLASS();
             wc.style = 0x0003; // CS_HREDRAW | CS_VREDRAW
-            wc.lpfnWndProc = proc; wc.hInstance = instance; wc.hbrBackground = brush; wc.lpszClassName = className;
+            wc.lpfnWndProc = proc; wc.hInstance = instance; wc.lpszClassName = className;
             if (RegisterClass(ref wc) == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
             registered = true;
             for (int i = 0; i < bars.Length; i++) {
@@ -140,20 +150,13 @@ namespace ActiveFocus {
             glow = CreateWindowEx(ExStyle, className, "", WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
             if (glow == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
             menu = new ContextMenuStrip();
-            monitorItem = new ToolStripMenuItem("Active monitor");
-            windowItem = new ToolStripMenuItem("Active window");
-            glowItem = new ToolStripMenuItem("Top glow");
-            borderItem = new ToolStripMenuItem("Full border");
-            glowItem.Click += delegate { glowMode = true; UpdateMenu(); candidateEligible = false; HideBars(); };
-            borderItem.Click += delegate { glowMode = false; UpdateMenu(); candidateEligible = false; HideBars(); };
-            pauseItem = new ToolStripMenuItem("Pause");
+            ToolStripMenuItem settingsItem = new ToolStripMenuItem("Settings…");
+            ToolStripMenuItem pauseItem = new ToolStripMenuItem("Pause") { Checked = paused };
             ToolStripMenuItem exitItem = new ToolStripMenuItem("Exit");
-            monitorItem.Click += delegate { windowMode = false; UpdateMenu(); candidateEligible = false; HideBars(); };
-            windowItem.Click += delegate { windowMode = true; UpdateMenu(); candidateEligible = false; HideBars(); };
-            pauseItem.Click += delegate { paused = !paused; UpdateMenu(); candidateEligible = false; if (paused) HideBars(); };
+            settingsItem.Click += delegate { OpenSettings(); };
+            pauseItem.Click += delegate { paused = !paused; pauseItem.Checked = paused; candidateEligible = false; if (paused) HideBars(); };
             exitItem.Click += delegate { Application.ExitThread(); };
-            menu.Items.AddRange(new ToolStripItem[] {monitorItem, windowItem, new ToolStripSeparator(), glowItem, borderItem, new ToolStripSeparator(), pauseItem, exitItem});
-            UpdateMenu();
+            menu.Items.AddRange(new ToolStripItem[] {settingsItem, pauseItem, new ToolStripSeparator(), exitItem});
             using (var iconStream = typeof(BorderApp).Assembly.GetManifestResourceStream("ActiveFocus.Tray.ico")) {
                 trayIcon = new Icon(iconStream, SystemInformation.SmallIconSize);
             }
@@ -168,13 +171,46 @@ namespace ActiveFocus {
             Update();
             UpdateTimerInterval();
         }
-        void UpdateMenu() {
-            monitorItem.Checked = !windowMode; windowItem.Checked = windowMode;
-            pauseItem.Checked = paused; glowItem.Checked = glowMode; borderItem.Checked = !glowMode;
+        void OpenSettings() {
+            if (editingSettings) return;
+            editingSettings = true;
+            try {
+                HideBars();
+                candidateEligible = false;
+                using var dialog = new SettingsDialog(settings, ApplySettings);
+                dialog.ShowDialog();
+            } finally { editingSettings = false; }
         }
-        static IntPtr HandleMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp) {
+        static IntPtr CreateBorderBrush(Color color) {
+            uint rgb = (uint)(color.R | (color.G << 8) | (color.B << 16));
+            IntPtr brush = CreateSolidBrush(rgb);
+            if (brush == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
+            return brush;
+        }
+        void ApplySettings(Settings next) {
+            IntPtr nextBrush = CreateBorderBrush(ColorTranslator.FromHtml(next.Color));
+            try {
+                next.Save();
+            } catch {
+                DeleteObject(nextBrush);
+                throw;
+            }
+
+            HideBars();
+            candidateEligible = false;
+            ReleaseGlowBitmap();
+            DeleteObject(brush);
+            brush = nextBrush;
+            SetSettings(next);
+            foreach (IntPtr bar in bars) InvalidateRect(bar, IntPtr.Zero, true);
+            UpdateTimerInterval();
+        }
+        IntPtr HandleMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp) {
             if (msg == 0x0084) return new IntPtr(-1); // WM_NCHITTEST: HTTRANSPARENT
             if (msg == 0x0021) return new IntPtr(3);  // WM_MOUSEACTIVATE: MA_NOACTIVATE
+            // Paint the bars with the current brush so Apply can change their color.
+            if (msg == 0x0014 && hwnd != glow && GetClientRect(hwnd, out RECT bounds))
+                return new IntPtr(FillRect(wp, ref bounds, brush)); // WM_ERASEBKGND
             return DefWindowProc(hwnd, msg, wp, lp);
         }
         void HideBars() {
@@ -458,9 +494,8 @@ namespace ActiveFocus {
             foreach (IntPtr bar in bars) if (bar != IntPtr.Zero) DestroyWindow(bar);
             if (glow != IntPtr.Zero) DestroyWindow(glow);
             ReleaseGlowBitmap();
-            // Windows owns the class background brush after successful registration.
             if (registered) UnregisterClass(className, instance);
-            else if (brush != IntPtr.Zero) DeleteObject(brush);
+            if (brush != IntPtr.Zero) DeleteObject(brush);
             GC.KeepAlive(proc);
         }
     }

@@ -10,7 +10,7 @@ Install the .NET 10 SDK, then from the repository root:
 dotnet run --project src/ActiveFocus/ActiveFocus.csproj
 ```
 
-Exit the PowerShell edition first. Use the tray icon to pause, switch mode or exit.
+Exit the PowerShell edition first. Right-click the tray icon to open Settings, pause, or exit.
 
 ## Publish
 
@@ -22,7 +22,7 @@ Distribute the publish directory as a ZIP (exe and LICENSE). Native runtime comp
 
 ## Settings
 
-ActiveFocus creates `%LOCALAPPDATA%\ActiveFocus\settings.json` on first run. Open `%LOCALAPPDATA%\ActiveFocus` in File Explorer, edit `settings.json`, then restart the app. The same location is used with `dotnet run`. Tray changes are temporary. The initial defaults are Window / Glow / blue / 20 px / 70% / 0 ms delay / 200 ms fade. Enable TraceFocus to record process names, HWNDs and classes (not window titles). Errors and optional traces are written locally to `%LOCALAPPDATA%\ActiveFocus\activefocus.log`. Logging is best effort; old logs rotate at about 2 MB.
+ActiveFocus creates `%LOCALAPPDATA%\ActiveFocus\settings.json` on first run. Right-click the tray icon and choose **Settings…**. **Apply** stores and applies your changes while keeping the dialog open. **Save** also closes the dialog. **Cancel** discards edits made since the last Apply. To edit the JSON manually, open `%LOCALAPPDATA%\ActiveFocus` in File Explorer and restart ActiveFocus after editing. The same location is used with `dotnet run`. The initial defaults are Window / Glow / blue / 20 px / 70% / 0 ms delay / 200 ms fade. Enable TraceFocus to record process names, HWNDs and classes (not window titles). Errors and optional traces are written locally to `%LOCALAPPDATA%\ActiveFocus\activefocus.log`. Logging is best effort; old logs rotate at about 2 MB.
 
 ## GitHub Actions
 
@@ -30,7 +30,7 @@ Push this directory's contents to a repository with a main branch. The workflow 
 
 ## Limitations
 
-This is a migration starter, not a verified release. The source was extracted from the V7 script and reviewed statically; neither compilation nor Windows GUI tests have been performed in the preparation environment. Verify mixed DPI, focus transitions, start menu, notifications, task tray, startup, and quitting on Windows 11. No settings GUI or startup installer is included. Confirm the project name before public distribution. GitHub Actions versions use major tags for readability; pin audited full commit SHAs for stronger release integrity.
+This is a migration starter, not a verified release. The source was extracted from the V7 script and reviewed statically; neither compilation nor Windows GUI tests have been performed in the preparation environment. Verify mixed DPI, focus transitions, start menu, notifications, task tray, startup, and quitting on Windows 11. No startup installer is included. Confirm the project name before public distribution. GitHub Actions versions use major tags for readability; pin audited full commit SHAs for stronger release integrity.
 
 ## License
 

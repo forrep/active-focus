@@ -1,5 +1,4 @@
 using System;
-using System.Drawing;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -22,48 +21,64 @@ internal sealed class Settings
     public int FadeIn { get; set; } = 200;
     public bool TraceFocus { get; set; } = false;
 
-    public static Settings Load()
+    static string GetPath()
     {
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrEmpty(localAppData))
             throw new InvalidOperationException("Windows did not provide a Local AppData directory.");
 
-        string directory = Path.Combine(localAppData, "ActiveFocus");
-        string path = Path.Combine(directory, FileName);
+        return Path.Combine(localAppData, "ActiveFocus", FileName);
+    }
+
+    public static Settings Load()
+    {
+        string path = GetPath();
         if (File.Exists(path))
             return Read(path);
 
         Settings settings = new Settings();
+        settings.Save(overwrite: false);
+        return settings;
+    }
 
+    public void Save(bool overwrite = true)
+    {
+        Validate();
+        string path = GetPath();
+        string directory = Path.GetDirectoryName(path);
         Directory.CreateDirectory(directory);
         string temporaryPath = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
-            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(this, new JsonSerializerOptions
                 { WriteIndented = true }) + Environment.NewLine);
-            File.Move(temporaryPath, path);
+            File.Move(temporaryPath, path, overwrite);
         }
         finally
         {
             File.Delete(temporaryPath);
         }
-        return settings;
     }
 
     static Settings Read(string path)
     {
         Settings s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), new JsonSerializerOptions
             { PropertyNameCaseInsensitive = true }) ?? throw new InvalidDataException("settings.json must contain an object.");
-        if (!Is(s.Mode, "Window") && !Is(s.Mode, "Monitor")) throw new InvalidDataException("Mode must be Window or Monitor.");
-        if (!Is(s.Style, "Glow") && !Is(s.Style, "Border")) throw new InvalidDataException("Style must be Glow or Border.");
-        if (s.Color == null || !Regex.IsMatch(s.Color, @"\A#[0-9a-fA-F]{6}\z")) throw new InvalidDataException("Color must be #RRGGBB.");
-        Range(nameof(Thickness), s.Thickness, 1, 60);
-        Range(nameof(Opacity), s.Opacity, 1, 100);
-        Range(nameof(Interval), s.Interval, 50, 1000);
-        Range(nameof(CornerRadius), s.CornerRadius, -1, 40);
-        Range(nameof(FocusDelay), s.FocusDelay, 0, 2000);
-        Range(nameof(FadeIn), s.FadeIn, 0, 2000);
+        s.Validate();
         return s;
+    }
+
+    void Validate()
+    {
+        if (!Is(Mode, "Window") && !Is(Mode, "Monitor")) throw new InvalidDataException("Mode must be Window or Monitor.");
+        if (!Is(Style, "Glow") && !Is(Style, "Border")) throw new InvalidDataException("Style must be Glow or Border.");
+        if (Color == null || !Regex.IsMatch(Color, @"\A#[0-9a-fA-F]{6}\z")) throw new InvalidDataException("Color must be #RRGGBB.");
+        Range(nameof(Thickness), Thickness, 1, 60);
+        Range(nameof(Opacity), Opacity, 1, 100);
+        Range(nameof(Interval), Interval, 50, 1000);
+        Range(nameof(CornerRadius), CornerRadius, -1, 40);
+        Range(nameof(FocusDelay), FocusDelay, 0, 2000);
+        Range(nameof(FadeIn), FadeIn, 0, 2000);
     }
     public static bool Is(string value, string expected) => string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);
     static void Range(string name, int value, int min, int max)

@@ -1,5 +1,4 @@
 using System;
-using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -23,10 +22,7 @@ internal static class Program
                 MessageBox.Show("ActiveFocus is already running.", "ActiveFocus");
                 return;
             }
-            Settings s = Settings.Load();
-            BorderApp.Run(Settings.Is(s.Mode, "Window"), s.Thickness,
-                ColorTranslator.FromHtml(s.Color), s.Interval, Settings.Is(s.Style, "Glow"),
-                s.Opacity, s.CornerRadius, s.FocusDelay, s.FadeIn, s.TraceFocus);
+            BorderApp.Run(Settings.Load());
         }
         catch (Exception ex)
         {
