@@ -12,7 +12,7 @@ ActiveFocus は、現在どのウィンドウにキーボード入力が送ら�
 2. **Assets** から `ActiveFocus-win-x64.zip` をダウンロードします。ダウンロードした ZIP を検証する場合は、`ActiveFocus-win-x64.zip.sha256` もダウンロードします。
 3. ZIP を展開し、`ActiveFocus.exe` を起動します。タスクバーの通知領域にあるアイコンを右クリックすると、設定を開いたり、強調表示を一時停止したり、アプリを終了したりできます。
 
-アクティブなウィンドウの移動やサイズ変更中は強調表示が消え、操作が終わると再表示されます。
+アクティブなウィンドウの移動・サイズ変更中や、アプリの全画面表示中は強調表示が消えます。操作を終えるか全画面表示を解除すると、再表示されます。
 
 ## ソースからビルド・実行する（Windows）
 
@@ -51,7 +51,13 @@ dotnet publish src/ActiveFocus/ActiveFocus.csproj -c Release -r win-x64 --self-c
 | **Glow corner radius (−1 for auto)** | `CornerRadius` | `-1`（自動） | グローをウィンドウ上部の角に合わせます。`-1` は自動、`0` は角丸なし、`1`〜`40` は拡大率 100% を基準にした手動指定です。Top glow と Active window の組み合わせで適用されます。 |
 | **Focus delay (ms)** | `FocusDelay` | 0 ms | 新しい対象を検出してから強調表示を始めるまでの待ち時間です。0〜2,000 ms。`0` は検出後すぐに表示を開始します。 |
 | **Glow fade-in (ms)** | `FadeIn` | 200 ms | グローが設定した不透明度に達するまでの時間です。0〜2,000 ms。`0` はフェードインなしです。Top glow に適用されます。 |
+| **Process names** | `ExcludedProcesses` | 空 | 履歴の Process 列に表示されるプロセス名を `.exe` なしで指定します。 |
+| **Window classes** | `ExcludedClasses` | 空 | 履歴の Window class 列に表示されるウィンドウクラス名を指定します。 |
 | **Log focus changes** | `TraceFocus` | オフ | プロセス名、ウィンドウハンドル（HWND）、ウィンドウクラスをローカルログに記録します。ウィンドウタイトルは記録の対象外です。 |
+
+名前は 1 行に 1 件入力します。大文字・小文字を区別せず、どちらかの一覧に完全一致すると、ウィンドウ表示・モニター表示のどちらでも強調表示を抑止します。**Apply** または **Save** で反映されます。
+
+**Exclusions** グループ内の **Foreground history…** を開くと、直近 100 件のフォアグラウンド切り替えを新しい順に確認できます。時刻、プロセス名、ウィンドウクラス、HWND を表示し、強調表示の一時停止中もリアルタイムに更新されます。履歴は起動中だけメモリに保持され、**Log focus changes** がオフでも使えます。**Always on top** をオンにすると、別のアプリに切り替えても履歴ウィンドウが前面に残ります。セルを選択して **Ctrl+C** でコピーできます。
 
 エラーと任意のフォーカスログは `%LOCALAPPDATA%\ActiveFocus\activefocus.log` に書き込まれます。ログは約 2 MB でローテーションします。
 

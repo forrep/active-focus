@@ -12,7 +12,7 @@ ActiveFocus is a Windows 11 tray utility that shows which window has keyboard fo
 2. Under **Assets**, download `ActiveFocus-win-x64.zip`. The optional `ActiveFocus-win-x64.zip.sha256` file contains the checksum for verifying the download.
 3. Extract the ZIP and run `ActiveFocus.exe`. Right-click the notification area icon to open Settings, pause, or exit.
 
-The highlight hides while you drag or resize the active window and reappears when you finish.
+The highlight hides while you drag or resize the active window or use an app in full-screen mode. It reappears when you finish or exit full screen.
 
 ## Build and run (Windows)
 
@@ -45,7 +45,13 @@ ActiveFocus creates `%LOCALAPPDATA%\ActiveFocus\settings.json` on first run. Rig
 | **Glow corner radius (−1 for auto)** | `CornerRadius` | `-1` (auto) | Rounds the glow to match the active window’s top corners. Use `-1` for automatic detection, `0` for square corners, or `1`–`40` for a custom radius at 100% scaling. Applies when using Top glow with Active window. |
 | **Focus delay (ms)** | `FocusDelay` | 0 ms | How long a newly detected target must remain active before highlighting begins. Range 0–2,000 ms. `0` adds no delay after detection. |
 | **Glow fade-in (ms)** | `FadeIn` | 200 ms | Time for the glow to reach its configured opacity. Range 0–2,000 ms. `0` disables the fade-in. Applies to Top glow. |
+| **Process names** | `ExcludedProcesses` | Empty | Exact process names as shown in Foreground history, without `.exe`. |
+| **Window classes** | `ExcludedClasses` | Empty | Exact window class names as shown in Foreground history. |
 | **Log focus changes** | `TraceFocus` | Off | Records process names, window handles (HWNDs), and window classes in the local log. Window titles are omitted. |
+
+Enter one name per line. Matching ignores case. A match in either list suppresses the highlight in both Active window and Active monitor modes. Save or Apply to activate the rules.
+
+Open **Foreground history…** in the **Exclusions** group to see the latest 100 detected foreground changes, newest first. The list updates live, including while highlighting is paused, and shows the time, process, window class, and HWND. History is kept in memory for the current session and works with **Log focus changes** turned off. Enable **Always on top** to keep the history visible while switching apps. Select individual cells and press **Ctrl+C** to copy them.
 
 Errors and optional focus traces are written to `%LOCALAPPDATA%\ActiveFocus\activefocus.log`. The log rotates at about 2 MB.
 
