@@ -13,12 +13,18 @@ internal sealed class SettingsDialog : Form
     readonly Button colorButton;
     readonly NumericUpDown thickness, opacity, interval, cornerRadius, focusDelay, fadeIn;
     readonly CheckBox traceFocus;
+    readonly TextBox excludedProcesses, excludedClasses;
     readonly Action<Settings> applySettings;
+    readonly BindingList<ForegroundObservation> foregroundHistory;
+    ForegroundHistoryDialog historyDialog;
+
     Color overlayColor;
 
-    internal SettingsDialog(Settings settings, Action<Settings> applySettings)
+    internal SettingsDialog(Settings settings, Action<Settings> applySettings,
+        BindingList<ForegroundObservation> foregroundHistory)
     {
         this.applySettings = applySettings;
+        this.foregroundHistory = foregroundHistory;
         Text = "ActiveFocus Settings";
         AutoScaleMode = AutoScaleMode.Font;
         AutoSize = true;
@@ -54,6 +60,43 @@ internal sealed class SettingsDialog : Form
         focusDelay = Number(0, 2000, settings.FocusDelay);
         fadeIn = Number(0, 2000, settings.FadeIn);
         traceFocus = new CheckBox { Text = "Log focus changes", AutoSize = true, Checked = settings.TraceFocus };
+        excludedProcesses = ExclusionsBox("Excluded processes, one per line", settings.ExcludedProcesses);
+        excludedClasses = ExclusionsBox("Excluded window classes, one per line", settings.ExcludedClasses);
+        var history = new Button { Text = "Foreground history…", AutoSize = true };
+        history.Click += (_, _) => OpenHistory();
+        var exclusions = new GroupBox
+        {
+            Text = "Exclusions",
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Fill,
+            Padding = new Padding(8),
+            Margin = new Padding(3, 8, 3, 4)
+        };
+        var exclusionLayout = new TableLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            Dock = DockStyle.Fill
+        };
+        exclusionLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        exclusionLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        var exclusionHint = new Label
+        {
+            Text = "Enter one name per line. Press Enter to start a new line.",
+            AutoSize = true,
+            Margin = new Padding(3, 3, 3, 6)
+        };
+        exclusionLayout.Controls.Add(exclusionHint, 0, exclusionLayout.RowCount++);
+        exclusionLayout.SetColumnSpan(exclusionHint, 2);
+        AddRow(exclusionLayout, "Process names", excludedProcesses);
+        AddRow(exclusionLayout, "Window classes", excludedClasses);
+        excludedProcesses.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        excludedClasses.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        history.Anchor = AnchorStyles.Right;
+        exclusionLayout.Controls.Add(history, 1, exclusionLayout.RowCount++);
+        exclusions.Controls.Add(exclusionLayout);
 
         AddRow(layout, "Highlight", mode);
         AddRow(layout, "Style", style);
@@ -64,6 +107,8 @@ internal sealed class SettingsDialog : Form
         AddRow(layout, "Glow corner radius (−1 for auto)", cornerRadius);
         AddRow(layout, "Focus delay (ms)", focusDelay);
         AddRow(layout, "Glow fade-in (ms)", fadeIn);
+        layout.Controls.Add(exclusions, 0, layout.RowCount++);
+        layout.SetColumnSpan(exclusions, 2);
         AddRow(layout, "Diagnostics", traceFocus);
 
         var save = new Button { Text = "Save", AutoSize = true };
@@ -89,6 +134,40 @@ internal sealed class SettingsDialog : Form
         buttons.Controls.AddRange(new Control[] { apply, cancel, save });
         layout.Controls.Add(buttons, 0, layout.RowCount++);
         layout.SetColumnSpan(buttons, 2);
+    }
+
+    static TextBox ExclusionsBox(string label, string[] entries)
+    {
+        var box = new TextBox
+        {
+            AccessibleName = label,
+            Multiline = true,
+            AcceptsReturn = true,
+            WordWrap = false,
+            ScrollBars = ScrollBars.Both,
+            Width = 350,
+            Lines = entries ?? Array.Empty<string>()
+        };
+        // PreferredHeight includes one text line and the control's border.
+        box.Height = box.PreferredHeight + 2 * box.Font.Height + SystemInformation.HorizontalScrollBarHeight;
+        return box;
+    }
+
+    void OpenHistory()
+    {
+        if (historyDialog != null && !historyDialog.IsDisposed)
+        {
+            historyDialog.Activate();
+            return;
+        }
+        historyDialog = new ForegroundHistoryDialog(foregroundHistory) { Icon = Icon };
+        historyDialog.Show(this);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) historyDialog?.Dispose();
+        base.Dispose(disposing);
     }
 
     static ComboBox Choice(bool firstSelected, string first, string second)
@@ -143,7 +222,9 @@ internal sealed class SettingsDialog : Form
             CornerRadius = (int)cornerRadius.Value,
             FocusDelay = (int)focusDelay.Value,
             FadeIn = (int)fadeIn.Value,
-            TraceFocus = traceFocus.Checked
+            TraceFocus = traceFocus.Checked,
+            ExcludedProcesses = ReadExclusions(excludedProcesses),
+            ExcludedClasses = ReadExclusions(excludedClasses)
         };
         try
         {
@@ -158,4 +239,7 @@ internal sealed class SettingsDialog : Form
         }
         return true;
     }
+
+    static string[] ReadExclusions(TextBox box) =>
+        box.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 }

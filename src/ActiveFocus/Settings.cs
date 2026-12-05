@@ -20,6 +20,15 @@ internal sealed class Settings
     public int FocusDelay { get; set; } = 0;
     public int FadeIn { get; set; } = 200;
     public bool TraceFocus { get; set; } = false;
+    public string[] ExcludedProcesses { get; set; } = Array.Empty<string>();
+    public string[] ExcludedClasses { get; set; } = Array.Empty<string>();
+
+    internal bool IsExcluded(string process, string windowClass) =>
+        Matches(ExcludedProcesses, process) || Matches(ExcludedClasses, windowClass);
+
+    static bool Matches(string[] exclusions, string value) =>
+        value.Length > 0 && exclusions != null &&
+        Array.Exists(exclusions, entry => Is(entry?.Trim(), value));
 
     static string GetPath()
     {
