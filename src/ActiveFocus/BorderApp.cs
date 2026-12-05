@@ -92,7 +92,7 @@ namespace ActiveFocus {
         const uint EVENT_SYSTEM_MOVESIZESTART = 0x000A, EVENT_SYSTEM_MOVESIZEEND = 0x000B;
         const uint WINEVENT_OUTOFCONTEXT = 0;
         const uint GW_HWNDPREV = 3;
-        const int ERROR_INVALID_WINDOW_HANDLE = 1400;
+        const int ERROR_ACCESS_DENIED = 5, ERROR_INVALID_WINDOW_HANDLE = 1400;
         readonly IntPtr[] bars = new IntPtr[4];
         readonly string className = "ActiveFocus_" + Guid.NewGuid().ToString("N");
         int thickness;
@@ -361,10 +361,12 @@ namespace ActiveFocus {
             if (SetWindowPos(overlay, insertAfter, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER))
                 return true;
             int error = Marshal.GetLastWin32Error();
-            // The preceding window can close between lookup and placement.
-            if (error == ERROR_INVALID_WINDOW_HANDLE) return false;
+            if (IsRecoverableOverlayError(error)) return false;
             throw new Win32Exception(error);
         }
+        // The desktop can reject drawing, or a Z-order neighbor can disappear between ticks.
+        static bool IsRecoverableOverlayError(int error) =>
+            error == ERROR_ACCESS_DENIED || error == ERROR_INVALID_WINDOW_HANDLE;
         // Corner preference is not the effective DWM clipping radius.
         // Approximate Windows 11 geometry, with a manual override for custom windows.
         int GetCornerRadius(IntPtr hwnd, RECT r) {
@@ -474,8 +476,14 @@ namespace ActiveFocus {
                 SIZE size = new SIZE(); size.Width = w; size.Height = h;
                 BLENDFUNCTION blend = new BLENDFUNCTION();
                 blend.SourceConstantAlpha = (byte)alpha; blend.AlphaFormat = 1;
-                if (!UpdateLayeredWindow(glow, IntPtr.Zero, ref dst, ref size, glowDC, ref src, 0, ref blend, 2))
-                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                if (!UpdateLayeredWindow(glow, IntPtr.Zero, ref dst, ref size, glowDC, ref src, 0, ref blend, 2)) {
+                    int error = Marshal.GetLastWin32Error();
+                    if (IsRecoverableOverlayError(error)) {
+                        glowAlpha = -1;
+                        return false;
+                    }
+                    throw new Win32Exception(error);
+                }
                 glowAlpha = alpha;
             }
             return PlaceOverlay(glow, insertAfter, r.Left, r.Top, w, h);
@@ -569,6 +577,7 @@ namespace ActiveFocus {
                     && PlaceOverlay(bars[3], insertAfter, r.Right - t, r.Top + t, t, r.Height - 2*t);
             if (!placed) {
                 HideBars();
+                candidateEligible = false;
                 return;
             }
             lastInsertAfter = insertAfter;
