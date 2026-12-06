@@ -52,6 +52,8 @@ namespace ActiveFocus {
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
         [DllImport("user32.dll", EntryPoint="GetMonitorInfoW")] static extern bool GetMonitorInfo(IntPtr mon, ref MONITORINFO info);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
+        [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+        static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string windowName);
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd, out RECT r);
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hwnd, ref POINT point);
         [DllImport("user32.dll")] static extern int FillRect(IntPtr dc, ref RECT r, IntPtr brush);
@@ -330,8 +332,33 @@ namespace ActiveFocus {
                 return false;
             if (!windowMode && !hasMonitor) return false;
 
+            if (windowMode && hasMonitor && frame.Top < info.Work.Top &&
+                info.Work.Top > info.Monitor.Top && IsZoomed(hwnd)) {
+                // Explorer can report part of its maximized frame behind a top taskbar.
+                if (TryGetTopTaskbarBottom("Shell_TrayWnd", info, frame, out int bottom) ||
+                    TryGetTopTaskbarBottom("Shell_SecondaryTrayWnd", info, frame, out bottom))
+                    frame.Top = bottom;
+            }
+
             r = windowMode ? frame : info.Monitor;
             return r.Width >= 3 && r.Height >= 3;
+        }
+        static bool TryGetTopTaskbarBottom(string className, MONITORINFO info, RECT frame, out int bottom) {
+            for (IntPtr taskbar = FindWindowEx(IntPtr.Zero, IntPtr.Zero, className, null);
+                 taskbar != IntPtr.Zero;
+                 taskbar = FindWindowEx(IntPtr.Zero, taskbar, className, null)) {
+                if (!IsWindowVisible(taskbar) || !GetWindowRect(taskbar, out RECT bounds)) continue;
+                if (bounds.Top > info.Monitor.Top || bounds.Bottom <= info.Monitor.Top ||
+                    bounds.Bottom > info.Work.Top || bounds.Left >= info.Monitor.Right ||
+                    bounds.Right <= info.Monitor.Left) continue;
+                if (frame.Top < bounds.Bottom && frame.Bottom > bounds.Top &&
+                    frame.Left < bounds.Right && frame.Right > bounds.Left) {
+                    bottom = bounds.Bottom;
+                    return true;
+                }
+            }
+            bottom = 0;
+            return false;
         }
         static bool Covers(RECT bounds, RECT monitor) =>
             bounds.Left <= monitor.Left && bounds.Top <= monitor.Top &&
