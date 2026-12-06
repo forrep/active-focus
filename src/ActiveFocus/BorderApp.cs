@@ -8,7 +8,7 @@ using System.Windows.Forms;
 namespace ActiveFocus {
     public sealed class BorderApp : IDisposable {
         [StructLayout(LayoutKind.Sequential)]
-        struct RECT {
+        internal struct RECT {
             public int Left, Top, Right, Bottom;
             public int Width { get { return Right - Left; } }
             public int Height { get { return Bottom - Top; } }
@@ -348,11 +348,7 @@ namespace ActiveFocus {
                  taskbar != IntPtr.Zero;
                  taskbar = FindWindowEx(IntPtr.Zero, taskbar, className, null)) {
                 if (!IsWindowVisible(taskbar) || !GetWindowRect(taskbar, out RECT bounds)) continue;
-                if (bounds.Top > info.Monitor.Top || bounds.Bottom <= info.Monitor.Top ||
-                    bounds.Bottom > info.Work.Top || bounds.Left >= info.Monitor.Right ||
-                    bounds.Right <= info.Monitor.Left) continue;
-                if (frame.Top < bounds.Bottom && frame.Bottom > bounds.Top &&
-                    frame.Left < bounds.Right && frame.Right > bounds.Left) {
+                if (OverlapsTopTaskbar(bounds, info.Monitor, info.Work, frame)) {
                     bottom = bounds.Bottom;
                     return true;
                 }
@@ -360,7 +356,13 @@ namespace ActiveFocus {
             bottom = 0;
             return false;
         }
-        static bool Covers(RECT bounds, RECT monitor) =>
+        internal static bool OverlapsTopTaskbar(RECT taskbar, RECT monitor, RECT work, RECT frame) =>
+            taskbar.Top <= monitor.Top && taskbar.Bottom > monitor.Top &&
+            taskbar.Bottom <= work.Top && taskbar.Left < monitor.Right && taskbar.Right > monitor.Left &&
+            frame.Top < taskbar.Bottom && frame.Bottom > taskbar.Top &&
+            frame.Left < taskbar.Right && frame.Right > taskbar.Left;
+
+        internal static bool Covers(RECT bounds, RECT monitor) =>
             bounds.Left <= monitor.Left && bounds.Top <= monitor.Top &&
             bounds.Right >= monitor.Right && bounds.Bottom >= monitor.Bottom;
 
@@ -392,7 +394,7 @@ namespace ActiveFocus {
             throw new Win32Exception(error);
         }
         // The desktop can reject drawing, or a Z-order neighbor can disappear between ticks.
-        static bool IsRecoverableOverlayError(int error) =>
+        internal static bool IsRecoverableOverlayError(int error) =>
             error == ERROR_ACCESS_DENIED || error == ERROR_INVALID_WINDOW_HANDLE;
         // Corner preference is not the effective DWM clipping radius.
         // Approximate Windows 11 geometry, with a manual override for custom windows.
