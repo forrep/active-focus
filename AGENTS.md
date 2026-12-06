@@ -8,6 +8,7 @@ Run these commands from the repository root on Windows with the .NET 10 SDK:
 
 ```powershell
 dotnet build src/ActiveFocus/ActiveFocus.csproj
+dotnet test ActiveFocus.slnx
 dotnet run --project src/ActiveFocus/ActiveFocus.csproj
 ```
 

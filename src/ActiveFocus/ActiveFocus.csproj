@@ -12,6 +12,7 @@
     <ApplicationIcon>ActiveFocus.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="ActiveFocus.Tests" />
     <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="ActiveFocus.ico" />
     <None Include="../../LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>

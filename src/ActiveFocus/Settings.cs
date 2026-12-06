@@ -43,7 +43,7 @@ internal sealed class Settings
     {
         string path = GetPath();
         if (File.Exists(path))
-            return Read(path);
+            return Parse(File.ReadAllText(path));
 
         Settings settings = new Settings();
         settings.Save(overwrite: false);
@@ -69,9 +69,9 @@ internal sealed class Settings
         }
     }
 
-    static Settings Read(string path)
+    internal static Settings Parse(string json)
     {
-        Settings s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), new JsonSerializerOptions
+        Settings s = JsonSerializer.Deserialize<Settings>(json, new JsonSerializerOptions
             { PropertyNameCaseInsensitive = true }) ?? throw new InvalidDataException("settings.json must contain an object.");
         s.Validate();
         return s;

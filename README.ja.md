@@ -22,6 +22,14 @@ ActiveFocus は、現在どのウィンドウにキーボード入力が送ら�
 dotnet run --project src/ActiveFocus/ActiveFocus.csproj
 ```
 
+## テストを実行する（Windows）
+
+.NET 10 SDK を使い、リポジトリのルートで次のコマンドを実行します。
+
+```powershell
+dotnet test ActiveFocus.slnx --configuration Release
+```
+
 ## 配布用ビルド
 
 ```powershell
@@ -63,7 +71,7 @@ dotnet publish src/ActiveFocus/ActiveFocus.csproj -c Release -r win-x64 --self-c
 
 ## GitHub Actions
 
-`main` ブランチへのプッシュ、プルリクエスト、手動実行で、Windows 上でのビルドが行われます。成果物は GitHub の **Actions** タブからダウンロードできます。
+`main` ブランチへのプッシュ、プルリクエスト、手動実行では、Windows 上で自動テストを実行してから配布用ビルドを作成します。成果物は GitHub の **Actions** タブからダウンロードできます。
 
 `v0.1.0` のようなタグをプッシュすると、リポジトリのポリシーがリリースジョブに書き込みを許可している場合、ZIP と SHA-256 チェックサムを含む GitHub Release が作成されます。初期の配布バイナリは未署名です。
 
