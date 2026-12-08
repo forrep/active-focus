@@ -8,7 +8,7 @@
     <Nullable>disable</Nullable>
     <PublishTrimmed>false</PublishTrimmed>
     <AssemblyName>ActiveFocus</AssemblyName>
-    <Version>0.2.2</Version>
+    <Version>0.3.0</Version>
     <ApplicationIcon>ActiveFocus.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
