@@ -2,41 +2,31 @@
 
 [English](README.md) | 日本語
 
-ActiveFocus は、現在どのウィンドウにキーボード入力が送られるかを見分けやすくする Windows 11 向けの常駐ユーティリティです。アクティブなウィンドウやモニターを、クリック操作を妨げないオーバーレイで強調します。自己完結型の配布ビルドは、管理者権限や .NET ランタイムの別途インストールなしで動作します。
+**Windows 11 でアクティブウインドウが視覚的に分かる**
 
-![ActiveFocus がアクティブなエクスプローラーの上辺を青いグローで強調している表示例](docs/images/active-window-glow.png)
+ActiveFocus は、アクティブウィンドウのタイトルバーにハイライトを追加して分かりやすくする、Windows 11 向けの無料・オープンソースのデスクトップユーティリティです。マルチモニター環境では、アクティブウィンドウのあるモニターも強調できます。
 
-## 使い方
+**[ActiveFocus をダウンロード（Windows 11・x64）](https://github.com/forrep/active-focus/releases/latest)**
 
-1. GitHub のリポジトリで **Releases** を開き、最新のリリースを選びます。
-2. **Assets** から `ActiveFocus-win-x64.zip` をダウンロードします。ダウンロードした ZIP を検証する場合は、`ActiveFocus-win-x64.zip.sha256` もダウンロードします。
-3. ZIP を展開し、`ActiveFocus.exe` を起動します。タスクバーの通知領域にあるアイコンを右クリックすると、設定を開いたり、強調表示を一時停止したり、アプリを終了したりできます。
+![エクスプローラーと VS Code を切り替えると、ActiveFocus の青いグローがアクティブウィンドウの上端に移るデモ](docs/images/active-window-glow.webp)
 
-アクティブなウィンドウの移動・サイズ変更中や、アプリの全画面表示中は強調表示が消えます。操作を終えるか全画面表示を解除すると、再表示されます。
+## アクティブウインドウを視覚的に判別
 
-## ソースからビルド・実行する（Windows）
+Windows 11 は視覚的にアクティブウインドウを判別する方法が限られます。特に複数ウィンドウを並べて開くと、キーボード入力がどこに届くか見失いがちです。そこで ActiveFocus はアクティブなアプリケーションの上部をハイライトすることで視覚的に判別可能とします。
 
-.NET 10 SDK をインストールし、リポジトリのルートで次のコマンドを実行します。
+## ハイライト・強調の種類
 
-```powershell
-dotnet run --project src/ActiveFocus/ActiveFocus.csproj
-```
+- **Top glow（上部グロー）** は、ウインドウの上部をハイライトします。
+- **Full border（枠線）** は、四辺を囲みます。
+- **Active monitor（モニター強調）** は、アクティブウインドウのある画面を強調します。
 
-## テストを実行する（Windows）
+## ダウンロードと起動
 
-.NET 10 SDK を使い、リポジトリのルートで次のコマンドを実行します。
+1. [最新リリース](https://github.com/forrep/active-focus/releases/latest)を開き、**Assets** から **`ActiveFocus-win-x64.zip`** をダウンロードします。
+2. エクスプローラーで ZIP を右クリックし、**すべて展開** を選んで、展開先のフォルダーを開きます。
+3. **`ActiveFocus.exe`** をダブルクリックします。タスクバーの通知領域にあるアイコンを右クリックすると、**Settings…**（設定）、**Pause**（一時停止）、**Exit**（終了）を選べます。アイコンが見当たらない場合は、通知領域の隠れているインジケーターを開いてください。
 
-```powershell
-dotnet test ActiveFocus.slnx --configuration Release
-```
-
-## 配布用ビルド
-
-```powershell
-dotnet publish src/ActiveFocus/ActiveFocus.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o out/publish
-```
-
-出力先の `ActiveFocus.exe` と `LICENSE` を ZIP にまとめて配布します。起動時に .NET がネイティブランタイムの一部を展開する場合があります。この WinForms アプリの発行時は、トリミングを有効にしないでください。
+アンインストールするには、**Exit** で終了して展開先のフォルダーを削除します。設定やログも消す場合は、`%LOCALAPPDATA%\ActiveFocus` を削除してください。
 
 ## 設定
 
@@ -46,7 +36,7 @@ dotnet publish src/ActiveFocus/ActiveFocus.csproj -c Release -r win-x64 --self-c
 - **Save** は変更を保存・反映し、設定画面を閉じます。
 - **Cancel** は最後に適用してからの編集を破棄します。
 
-初回起動時に `%LOCALAPPDATA%\ActiveFocus\settings.json` が作成されます。手動で変更する場合は、エクスプローラーで `%LOCALAPPDATA%\ActiveFocus` を開き、`settings.json` を編集して ActiveFocus を再起動します。`dotnet run` でも同じ設定ファイルを使います。
+初回起動時に `%LOCALAPPDATA%\ActiveFocus\settings.json` が作成されます。手動で変更する場合は、エクスプローラーで `%LOCALAPPDATA%\ActiveFocus` を開き、`settings.json` を編集して ActiveFocus を再起動します。
 
 | 画面の項目 | JSON キー | 既定値 | 説明 |
 | --- | --- | --- | --- |
@@ -63,32 +53,54 @@ dotnet publish src/ActiveFocus/ActiveFocus.csproj -c Release -r win-x64 --self-c
 | **Window classes** | `ExcludedClasses` | 空 | 履歴の Window class 列に表示されるウィンドウクラス名を指定します。 |
 | **Log focus changes** | `TraceFocus` | オフ | プロセス名、ウィンドウハンドル（HWND）、ウィンドウクラスをローカルログに記録します。ウィンドウタイトルは記録の対象外です。 |
 
-名前は 1 行に 1 件入力します。大文字・小文字を区別せず、どちらかの一覧に完全一致すると、ウィンドウ表示・モニター表示のどちらでも強調表示を抑止します。**Apply** または **Save** で反映されます。
+名前は 1 行に 1 件入力します。大文字・小文字を区別せず、どちらかの一覧に完全一致すると、ウィンドウ表示・モニター表示のどちらでも強調表示を抑止します。
 
-**Exclusions** グループ内の **Foreground history…** を開くと、直近 100 件のフォアグラウンド切り替えを新しい順に確認できます。時刻、プロセス名、ウィンドウクラス、HWND を表示し、強調表示の一時停止中もリアルタイムに更新されます。履歴は起動中だけメモリに保持され、**Log focus changes** がオフでも使えます。**Always on top** をオンにすると、別のアプリに切り替えても履歴ウィンドウが前面に残ります。セルを選択して **Ctrl+C** でコピーできます。
+**Exclusions** グループ内の **Foreground history…** を開くと、直近でフォアグラウンドになったウインドウの履歴を確認できます。表示されたプロセス名、ウィンドウクラスを元に必要に応じて Exclusions を設定します。
 
-エラーと任意のフォーカスログは `%LOCALAPPDATA%\ActiveFocus\activefocus.log` に書き込まれます。ログは約 2 MB でローテーションします。
+**Log focus changes** をオンにすると `%LOCALAPPDATA%\ActiveFocus\activefocus.log` に書き込まれます。
+
+## 動作環境・プライバシー・注意事項
+
+- **Windows 11（x64）**。配布 ZIP に .NET ランタイムが含まれており、インストーラーや管理者権限は不要です。ActiveFocus は手動で起動します。
+- **オフラインで利用可能**。ダウンロード後の利用にインターネット接続は不要です。アプリからテレメトリーや個人情報を送信することはなく、設定、起動中の履歴、任意のフォーカスログは端末内で扱います。
+- **実行ファイルは未署名**。リリース工程ではコード署名を行っていないため、[Microsoft Defender SmartScreen の警告](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)が表示される場合があります。ZIP の整合性を確認するには、同じリリースの `ActiveFocus-win-x64.zip.sha256` と、PowerShell での `Get-FileHash .\ActiveFocus-win-x64.zip -Algorithm SHA256` の結果を照合してください。
+- **試験段階**。拡大率の異なるディスプレイの組み合わせや、スタートメニュー・通知などの Windows シェルとの組み合わせには、追加の動作確認が必要です。
+
+## ソースからのビルドとテスト
+
+Windows に .NET 10 SDK をインストールし、リポジトリのルートで次のコマンドを実行します。
+
+```powershell
+dotnet run --project src/ActiveFocus/ActiveFocus.csproj
+dotnet test ActiveFocus.slnx --configuration Release
+```
+
+### 配布用ビルド
+
+```powershell
+dotnet publish src/ActiveFocus/ActiveFocus.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o out/publish
+```
+
+出力先の `ActiveFocus.exe` と `LICENSE` を ZIP にまとめて配布します。起動時に .NET がネイティブランタイムの一部を展開する場合があります。この WinForms アプリの発行時は、トリミングを無効のままにしてください。
 
 ## GitHub Actions
 
 `main` ブランチへのプッシュ、プルリクエスト、手動実行では、Windows 上で自動テストを実行してから配布用ビルドを作成します。成果物は GitHub の **Actions** タブからダウンロードできます。
 
-`v0.1.0` のようなタグをプッシュすると、リポジトリのポリシーがリリースジョブに書き込みを許可している場合、ZIP と SHA-256 チェックサムを含む GitHub Release が作成されます。初期の配布バイナリは未署名です。
+`v*` 形式のタグをプッシュすると、ビルドに成功し、リリースジョブにリポジトリへの書き込み権限がある場合に、ZIP と SHA-256 チェックサムを含む GitHub Release が作成されます。
 
 ### リリースタグを作成する
 
-[ActiveFocus.csproj](src/ActiveFocus/ActiveFocus.csproj) の `<Version>` を `major.minor.patch` 形式で更新し、リリースに含める変更をコミットします。リポジトリのルートで次のコマンドを実行します。
+[ActiveFocus.csproj](src/ActiveFocus/ActiveFocus.csproj) の `<Version>` を `major.minor.patch` 形式で更新し、リリースに含める変更を `main` にマージします。リリース対象のコミットをチェックアウトし、リポジトリのルートで次のコマンドを実行します。
 
 ```powershell
 $tag = powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\New-ReleaseTag.ps1
 ```
 
-スクリプトはコミット済みのバージョンを読み取り、現在のコミットに注釈付きタグ（例 `v0.1.0`）を作ります。公開するときは `main` をプッシュしてから、`git push origin $tag` でタグをプッシュします。
+スクリプトはコミット済みのバージョンを読み取り、現在のコミットに注釈付きタグを作ります。公開するときは `git push origin $tag` でタグをプッシュします。
 
-## 制限事項
+## フィードバックとライセンス
 
-ActiveFocus は試験段階です。拡大率が異なる複数のディスプレイや、スタートメニュー・通知などの Windows シェルとの組み合わせには、追加の動作確認が必要です。Windows 起動時の自動起動を設定するインストーラーは付属していません。
-
-## ライセンス
+不具合や改善案は [GitHub Issues](https://github.com/forrep/active-focus/issues) へお寄せください。表示に関する不具合では、Windows のバージョン、モニターの配置、拡大率を添えてください。
 
 ActiveFocus は [MIT ライセンス](LICENSE)で公開されています。

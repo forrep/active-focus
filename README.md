@@ -2,45 +2,41 @@
 
 English | [日本語](README.ja.md)
 
-ActiveFocus is a Windows 11 tray utility that shows which window has keyboard focus. It highlights the active window or monitor with a click-through overlay. The self-contained build runs without administrator rights or a separate .NET runtime installation.
+**See which window is active in Windows 11.**
 
-![File Explorer with a blue ActiveFocus glow along the top edge of the active window](docs/images/active-window-glow.png)
+ActiveFocus is a free, open-source desktop utility for Windows 11 that makes the active window easier to spot with a glow along its top edge. On a multi-monitor setup, it can also highlight the display containing the active window.
 
-## Run ActiveFocus
+**[Download ActiveFocus for Windows 11 (x64)](https://github.com/forrep/active-focus/releases/latest)**
 
-1. Open the repository’s **Releases** page on GitHub and select the latest release.
-2. Under **Assets**, download `ActiveFocus-win-x64.zip`. The optional `ActiveFocus-win-x64.zip.sha256` file contains the checksum for verifying the download.
-3. Extract the ZIP and run `ActiveFocus.exe`. Right-click the notification area icon to open Settings, pause, or exit.
+![The blue ActiveFocus glow follows keyboard focus as it switches between File Explorer and VS Code](docs/images/active-window-glow.webp)
 
-The highlight hides while you drag or resize the active window or use an app in full-screen mode. It reappears when you finish or exit full screen.
+## Spot the active window at a glance
 
-## Build and run (Windows)
+Windows 11 can make it hard to tell which window has focus, especially when several are open side by side. ActiveFocus highlights the top of the active window so you can see where your next keystroke will go.
 
-Install the .NET 10 SDK, then from the repository root:
+## Highlight options
 
-```powershell
-dotnet run --project src/ActiveFocus/ActiveFocus.csproj
-```
+- **Top glow** highlights the top edge of the window.
+- **Full border** outlines all four edges of the window.
+- **Active monitor** highlights the display containing the active window.
 
-## Run tests (Windows)
+## Download and run
 
-From the repository root, run the automated tests with the .NET 10 SDK:
+1. Open the [latest release](https://github.com/forrep/active-focus/releases/latest). Under **Assets**, download **`ActiveFocus-win-x64.zip`**.
+2. Right-click the downloaded ZIP in File Explorer, choose **Extract All…**, and open the extracted folder.
+3. Double-click **`ActiveFocus.exe`**. Right-click its icon in the taskbar notification area for **Settings…**, **Pause**, or **Exit**. If the icon is hidden, open the taskbar’s hidden icons menu.
 
-```powershell
-dotnet test ActiveFocus.slnx --configuration Release
-```
-
-## Publish
-
-```powershell
-dotnet publish src/ActiveFocus/ActiveFocus.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o out/publish
-```
-
-Distribute the publish directory as a ZIP (exe and LICENSE). Native runtime components may be extracted by .NET when the exe starts. No separate runtime installation is needed. Do not enable trimming for this WinForms app.
+To remove ActiveFocus, choose **Exit** and delete the extracted folder. To remove its saved settings and logs as well, delete `%LOCALAPPDATA%\ActiveFocus`.
 
 ## Settings
 
-ActiveFocus creates `%LOCALAPPDATA%\ActiveFocus\settings.json` on first run. Right-click the tray icon and choose **Settings…**. **Apply** stores and applies your changes while keeping the dialog open. **Save** also closes the dialog. **Cancel** discards edits made since the last Apply. To edit the JSON manually, open `%LOCALAPPDATA%\ActiveFocus` in File Explorer and restart ActiveFocus after editing. The same location is used with `dotnet run`.
+Right-click the tray icon and choose **Settings…**.
+
+- **Apply** saves and applies your changes while keeping the dialog open.
+- **Save** saves and applies your changes, then closes the dialog.
+- **Cancel** discards edits made since the last Apply.
+
+ActiveFocus creates `%LOCALAPPDATA%\ActiveFocus\settings.json` on first run. To edit it manually, open `%LOCALAPPDATA%\ActiveFocus` in File Explorer and restart ActiveFocus after editing.
 
 | Setting | JSON key | Default | Description |
 | --- | --- | --- | --- |
@@ -57,30 +53,52 @@ ActiveFocus creates `%LOCALAPPDATA%\ActiveFocus\settings.json` on first run. Rig
 | **Window classes** | `ExcludedClasses` | Empty | Exact window class names as shown in Foreground history. |
 | **Log focus changes** | `TraceFocus` | Off | Records process names, window handles (HWNDs), and window classes in the local log. Window titles are omitted. |
 
-Enter one name per line. Matching ignores case. A match in either list suppresses the highlight in both Active window and Active monitor modes. Save or Apply to activate the rules.
+Enter one name per line. Matching ignores case. An exact match in either list suppresses the highlight in both Active window and Active monitor modes.
 
-Open **Foreground history…** in the **Exclusions** group to see the latest 100 detected foreground changes, newest first. The list updates live, including while highlighting is paused, and shows the time, process, window class, and HWND. History is kept in memory for the current session and works with **Log focus changes** turned off. Enable **Always on top** to keep the history visible while switching apps. Select individual cells and press **Ctrl+C** to copy them.
+Open **Foreground history…** in the **Exclusions** group to see which windows were recently in the foreground. Use the process names or window classes shown there to set up exclusions.
 
-Errors and optional focus traces are written to `%LOCALAPPDATA%\ActiveFocus\activefocus.log`. The log rotates at about 2 MB.
+Turn on **Log focus changes** to record focus changes in `%LOCALAPPDATA%\ActiveFocus\activefocus.log`.
+
+## Requirements, privacy, and limitations
+
+- **Windows 11 (x64).** The portable ZIP includes the .NET runtime and runs without an installer or administrator rights. You start ActiveFocus manually.
+- **Offline use.** Once downloaded, ActiveFocus works offline. The app sends no telemetry or personal data. Settings, session history, and optional focus logs are handled locally.
+- **Unsigned download.** The release workflow does not sign the executable, so Windows may show a [Microsoft Defender SmartScreen warning](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation). For an optional integrity check, download `ActiveFocus-win-x64.zip.sha256` from the same release and compare it with the output of `Get-FileHash .\ActiveFocus-win-x64.zip -Algorithm SHA256` in PowerShell.
+- **Experimental.** Mixed-DPI displays and interactions with Windows shell surfaces such as Start and notifications still need broader testing.
+
+## Build and test from source
+
+Install the .NET 10 SDK on Windows and run these commands from the repository root:
+
+```powershell
+dotnet run --project src/ActiveFocus/ActiveFocus.csproj
+dotnet test ActiveFocus.slnx --configuration Release
+```
+
+### Build the distribution package
+
+```powershell
+dotnet publish src/ActiveFocus/ActiveFocus.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o out/publish
+```
+
+Package the publish directory as a ZIP with `ActiveFocus.exe` and `LICENSE`. .NET may extract native runtime components at startup. Keep trimming disabled for this WinForms app.
 
 ## GitHub Actions
 
-Push this directory's contents to a repository with a main branch. On Windows, the workflow runs the tests before building the package for pushes, pull requests, and manual runs. Artifacts are downloadable from Actions. Pushing a tag such as v0.1.0 creates a GitHub Release with the ZIP and its SHA-256 checksum, subject to repository policy allowing the workflow's release job to write contents. The initial binary is unsigned.
+On pushes to `main`, pull requests, and manual runs, the workflow runs the tests on Windows before building the package. Artifacts are downloadable from the **Actions** tab. Pushing a `v*` tag creates a GitHub Release with the ZIP and its SHA-256 checksum if the build succeeds and the release job has permission to write repository contents.
 
 ### Tag a release
 
-Update `<Version>` in [ActiveFocus.csproj](src/ActiveFocus/ActiveFocus.csproj) using `major.minor.patch` and commit the release changes. From the repository root, run:
+Update `<Version>` in [ActiveFocus.csproj](src/ActiveFocus/ActiveFocus.csproj) using `major.minor.patch` and merge the release changes into `main`. With the release commit checked out, run this from the repository root:
 
 ```powershell
 $tag = powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\New-ReleaseTag.ps1
 ```
 
-The script reads the committed version and creates an annotated tag (for example, `v0.1.0`) on the current commit. When ready to publish, push `main` and then push the tag with `git push origin $tag`.
+The script reads the committed version and creates an annotated tag on the current commit. When ready to publish, push it with `git push origin $tag`.
 
-## Limitations
+## Feedback and license
 
-ActiveFocus is experimental. Mixed-DPI displays and interactions with Windows shell surfaces such as Start and notifications still need broader testing. No startup installer is included.
-
-## License
+Report bugs or share suggestions in [GitHub Issues](https://github.com/forrep/active-focus/issues). For display issues, include your Windows version, monitor layout, and scaling settings.
 
 ActiveFocus is licensed under the [MIT License](LICENSE).
