@@ -283,10 +283,10 @@ namespace ActiveFocus {
         static bool IsShellSurfaceProcess(string name) {
             // Do not exclude explorer.exe or ApplicationFrameHost.exe: they also
             // host real application windows. Dedicated shell UI hosts only.
-            return String.Equals(name, "ShellExperienceHost", StringComparison.OrdinalIgnoreCase)
-                || String.Equals(name, "ShellHost", StringComparison.OrdinalIgnoreCase)
-                || String.Equals(name, "StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase)
-                || String.Equals(name, "SearchHost", StringComparison.OrdinalIgnoreCase);
+            return String.Equals(name, "ShellExperienceHost", StringComparison.OrdinalIgnoreCase) // Shell flyouts such as notifications.
+                || String.Equals(name, "ShellHost", StringComparison.OrdinalIgnoreCase) // Windows 11 shell surfaces such as Quick Settings.
+                || String.Equals(name, "StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase) // Start menu.
+                || String.Equals(name, "SearchHost", StringComparison.OrdinalIgnoreCase); // Windows Search panel.
         }
         bool GetTarget(IntPtr hwnd, out RECT r) {
             r = new RECT();
@@ -296,20 +296,20 @@ namespace ActiveFocus {
             // Shell surfaces and transient menus are not application windows.
             // Do not exclude generic CoreWindow classes used by normal apps.
             switch (observedClass) {
-                case "Progman":
-                case "WorkerW":
-                case "Shell_TrayWnd":
-                case "Shell_SecondaryTrayWnd":
-                case "NotifyIconOverflowWindow":
-                case "TopLevelWindowForOverflowXamlIsland":
-                case "XamlExplorerHostIslandWindow":
-                case "TrayNotifyWnd":
-                case "ControlCenterWindow":
-                case "Shell_InputSwitchTopLevelWindow":
-                case "MultitaskingViewFrame":
-                case "TaskSwitcherWnd":
-                case "tooltips_class32":
-                case "#32768":
+                case "Progman": // Desktop shell window behind application windows.
+                case "WorkerW": // Desktop worker window, such as a wallpaper layer.
+                case "Shell_TrayWnd": // Taskbar on the primary display.
+                case "Shell_SecondaryTrayWnd": // Taskbar on an additional display.
+                case "NotifyIconOverflowWindow": // Hidden notification icons flyout.
+                case "TopLevelWindowForOverflowXamlIsland": // XAML host for the taskbar overflow flyout.
+                case "XamlExplorerHostIslandWindow": // Explorer's XAML shell host, for example during taskbar activation.
+                case "TrayNotifyWnd": // Taskbar notification area containing system tray icons.
+                case "ControlCenterWindow": // Quick Settings panel, such as the Wi-Fi and volume controls.
+                case "Shell_InputSwitchTopLevelWindow": // Keyboard layout picker opened with Win+Space.
+                case "MultitaskingViewFrame": // Task View opened with Win+Tab.
+                case "TaskSwitcherWnd": // App switcher opened with Alt+Tab.
+                case "tooltips_class32": // Standard tooltip shown when hovering over a control.
+                case "#32768": // Standard Win32 popup menu, such as a right-click context menu.
                     return false;
             }
             // GWL_EXSTYLE returns a 32-bit style mask on both x86 and x64.
@@ -391,9 +391,17 @@ namespace ActiveFocus {
             return SetOverlayPosition(overlay, insertAfter, x, y, w, h, SWP_SHOWWINDOW);
         }
         bool SetOverlayPosition(IntPtr overlay, IntPtr insertAfter, int x, int y, int w, int h, uint flags) {
-            if (SetWindowPos(overlay, insertAfter, x, y, w, h, SWP_NOACTIVATE | SWP_NOOWNERZORDER | flags))
+            uint positionFlags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | flags;
+            if (SetWindowPos(overlay, insertAfter, x, y, w, h, positionFlags))
                 return true;
             int error = Marshal.GetLastWin32Error();
+            if (error == ERROR_ACCESS_DENIED) {
+                // For example, positioning the overlay relative to Task Manager's Z-order
+                // neighbor can be denied while positioning it with HWND_TOPMOST succeeds.
+                if (SetWindowPos(overlay, new IntPtr(-1), x, y, w, h, positionFlags))
+                    return true;
+                error = Marshal.GetLastWin32Error();
+            }
             if (IsRecoverableOverlayError(error)) return false;
             throw new Win32Exception(error);
         }
