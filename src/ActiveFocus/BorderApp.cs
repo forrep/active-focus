@@ -90,6 +90,7 @@ namespace ActiveFocus {
         // WS_EX_LAYERED | WS_EX_NOACTIVATE. Layered + transparent passes mouse input through.
         const uint ExStyle = 0x00000020 | 0x00000080 | 0x00080000 | 0x08000000;
         const uint WS_POPUP = 0x80000000;
+        const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002;
         const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040, SWP_NOOWNERZORDER = 0x0200;
         const uint EVENT_SYSTEM_MOVESIZESTART = 0x000A, EVENT_SYSTEM_MOVESIZEEND = 0x000B;
         const uint WINEVENT_OUTOFCONTEXT = 0;
@@ -118,8 +119,8 @@ namespace ActiveFocus {
         IntPtr instance, brush;
         bool registered, visible, paused, editingSettings;
         RECT last;
-        IntPtr lastForeground, lastInsertAfter;
-        int lastRefresh, lastRadius;
+        IntPtr lastForeground;
+        int lastRadius;
         Timer timer;
         NotifyIcon tray;
         Icon trayIcon;
@@ -387,11 +388,31 @@ namespace ActiveFocus {
             return predecessor;
         }
         bool PlaceOverlay(IntPtr overlay, IntPtr insertAfter, int x, int y, int w, int h) {
-            if (SetWindowPos(overlay, insertAfter, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER))
+            return SetOverlayPosition(overlay, insertAfter, x, y, w, h, SWP_SHOWWINDOW);
+        }
+        bool SetOverlayPosition(IntPtr overlay, IntPtr insertAfter, int x, int y, int w, int h, uint flags) {
+            if (SetWindowPos(overlay, insertAfter, x, y, w, h, SWP_NOACTIVATE | SWP_NOOWNERZORDER | flags))
                 return true;
             int error = Marshal.GetLastWin32Error();
             if (IsRecoverableOverlayError(error)) return false;
             throw new Win32Exception(error);
+        }
+        void RestoreOverlayOrder(IntPtr target, IntPtr insertAfter) {
+            if (glowMode) {
+                if (GetWindow(target, GW_HWNDPREV) != glow)
+                    SetOverlayPosition(glow, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+                return;
+            }
+            IntPtr current = target;
+            foreach (IntPtr bar in bars) {
+                current = GetWindow(current, GW_HWNDPREV);
+                if (current != bar) {
+                    foreach (IntPtr overlay in bars)
+                        if (!SetOverlayPosition(overlay, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE))
+                            return;
+                    return;
+                }
+            }
         }
         // The desktop can reject drawing, or a Z-order neighbor can disappear between ticks.
         internal static bool IsRecoverableOverlayError(int error) =>
@@ -594,8 +615,10 @@ namespace ActiveFocus {
             int alpha = glowMode ? FadeAlpha(unchecked(now - fadeSince), fadeIn) : 255;
             IntPtr insertAfter = GetOverlayPredecessor(foreground);
             if (visible && foreground == lastForeground && r.Same(last) && radius == lastRadius
-                && insertAfter == lastInsertAfter
-                && (!glowMode || alpha == glowAlpha) && unchecked(now - lastRefresh) < 1000) return;
+                && (!glowMode || alpha == glowAlpha)) {
+                RestoreOverlayOrder(foreground, insertAfter);
+                return;
+            }
             int t = Math.Min(thickness, Math.Min((r.Width - 1) / 2, (r.Height - 1) / 2));
             // The border uses four narrow windows.
             bool placed = glowMode
@@ -609,8 +632,7 @@ namespace ActiveFocus {
                 candidateEligible = false;
                 return;
             }
-            lastInsertAfter = insertAfter;
-            last = r; lastRadius = radius; lastForeground = foreground; lastRefresh = now; visible = true;
+            last = r; lastRadius = radius; lastForeground = foreground; visible = true;
         }
         public void Dispose() {
             if (moveSizeHook != IntPtr.Zero) UnhookWinEvent(moveSizeHook);
