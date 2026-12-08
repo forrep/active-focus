@@ -172,11 +172,17 @@ namespace ActiveFocus {
             menu = new ContextMenuStrip();
             ToolStripMenuItem settingsItem = new ToolStripMenuItem("Settings…");
             ToolStripMenuItem pauseItem = new ToolStripMenuItem("Pause") { Checked = paused };
+            ToolStripMenuItem aboutItem = new ToolStripMenuItem("About…");
             ToolStripMenuItem exitItem = new ToolStripMenuItem("Exit");
             settingsItem.Click += delegate { OpenSettings(); };
             pauseItem.Click += delegate { paused = !paused; pauseItem.Checked = paused; candidateEligible = false; if (paused) HideBars(); };
+            aboutItem.Click += delegate {
+                using var dialogIcon = LoadAppIcon(SystemInformation.IconSize);
+                using var dialog = new AboutDialog { Icon = dialogIcon };
+                dialog.ShowDialog();
+            };
             exitItem.Click += delegate { Application.ExitThread(); };
-            menu.Items.AddRange(new ToolStripItem[] {settingsItem, pauseItem, new ToolStripSeparator(), exitItem});
+            menu.Items.AddRange(new ToolStripItem[] {settingsItem, pauseItem, new ToolStripSeparator(), aboutItem, exitItem});
             trayIcon = LoadAppIcon(SystemInformation.SmallIconSize);
             tray = new NotifyIcon();
             tray.Icon = trayIcon; tray.Text = "ActiveFocus"; tray.ContextMenuStrip = menu; tray.Visible = true;
