@@ -8,7 +8,7 @@ ActiveFocus は、アクティブウィンドウのタイトルバーにハイ�
 
 **[ActiveFocus をダウンロード（Windows 11・x64）](https://github.com/forrep/active-focus/releases/latest)**
 
-![ActiveFocus がアクティブなエクスプローラーの上辺を青いグローで強調している表示例](docs/images/active-window-glow.png)
+![エクスプローラーと VS Code を切り替えると、ActiveFocus の青いグローがアクティブウィンドウの上端に移るデモ](docs/images/active-window-glow.webp)
 
 ## アクティブウインドウを視覚的に判別
 

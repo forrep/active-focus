@@ -8,7 +8,7 @@ ActiveFocus is a free, open-source desktop utility for Windows 11 that makes the
 
 **[Download ActiveFocus for Windows 11 (x64)](https://github.com/forrep/active-focus/releases/latest)**
 
-![File Explorer with a blue ActiveFocus glow along the top edge of the active window](docs/images/active-window-glow.png)
+![The blue ActiveFocus glow follows keyboard focus as it switches between File Explorer and VS Code](docs/images/active-window-glow.webp)
 
 ## Spot the active window at a glance
 
