@@ -250,7 +250,14 @@ namespace ActiveFocus {
             ReleaseGlowBitmap();
             DeleteObject(brush);
             brush = nextBrush;
+            bool wasWindowMode = windowMode;
             SetSettings(next);
+            if (!wasWindowMode && windowMode) {
+                // The same overlay windows are reused in Active Window mode.
+                SetOverlayPosition(glow, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+                foreach (IntPtr bar in bars)
+                    SetOverlayPosition(bar, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+            }
             foreach (IntPtr bar in bars) InvalidateRect(bar, IntPtr.Zero, true);
             UpdateTimerInterval();
         }
@@ -385,7 +392,13 @@ namespace ActiveFocus {
             };
             return Covers(screen, monitor);
         }
+        static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
+
         IntPtr GetOverlayPredecessor(IntPtr target) {
+            // The overlay used to always use HWND_TOPMOST, which could draw the
+            // highlight over unrelated windows already in front of the target.
+            // Inserting it directly above the target preserves those windows' order.
             // Use the window immediately above the target, skipping our own overlays.
             // A zero predecessor is HWND_TOP.
             IntPtr predecessor = GetWindow(target, GW_HWNDPREV);
@@ -401,10 +414,10 @@ namespace ActiveFocus {
             if (SetWindowPos(overlay, insertAfter, x, y, w, h, positionFlags))
                 return true;
             int error = Marshal.GetLastWin32Error();
-            if (error == ERROR_ACCESS_DENIED) {
+            if (error == ERROR_ACCESS_DENIED && insertAfter != HWND_TOPMOST && insertAfter != HWND_NOTOPMOST) {
                 // For example, positioning the overlay relative to Task Manager's Z-order
                 // neighbor can be denied while positioning it with HWND_TOPMOST succeeds.
-                if (SetWindowPos(overlay, new IntPtr(-1), x, y, w, h, positionFlags))
+                if (SetWindowPos(overlay, HWND_TOPMOST, x, y, w, h, positionFlags))
                     return true;
                 error = Marshal.GetLastWin32Error();
             }
@@ -627,10 +640,11 @@ namespace ActiveFocus {
                 return;
             }
             int alpha = glowMode ? FadeAlpha(unchecked(now - fadeSince), fadeIn) : 255;
-            IntPtr insertAfter = GetOverlayPredecessor(foreground);
+            // A top-aligned taskbar can cover the highlight at the monitor's top edge.
+            IntPtr insertAfter = windowMode ? GetOverlayPredecessor(foreground) : HWND_TOPMOST;
             if (visible && foreground == lastForeground && r.Same(last) && radius == lastRadius
                 && (!glowMode || alpha == glowAlpha)) {
-                RestoreOverlayOrder(foreground, insertAfter);
+                if (windowMode) RestoreOverlayOrder(foreground, insertAfter);
                 return;
             }
             int t = Math.Min(thickness, Math.Min((r.Width - 1) / 2, (r.Height - 1) / 2));
