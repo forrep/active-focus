@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ActiveFocus.Tests;
@@ -11,10 +12,39 @@ public sealed class SettingsTests
     {
         Settings settings = Settings.Parse("""{"mode":"monitor","Thickness":32}""");
 
-        Assert.AreEqual("monitor", settings.Mode);
         Assert.AreEqual(32, settings.Thickness);
         Assert.AreEqual(200, settings.FadeIn);
         Assert.IsFalse(settings.IsExcluded("explorer", "CabinetWClass"));
+    }
+
+    [TestMethod]
+    [DataRow("Window", "Border")]
+    [DataRow("Monitor", "Glow")]
+    [DataRow("OldMode", "OldStyle")]
+    public void LegacyModeAndStyleAreIgnoredWhileGlowSettingsArePreserved(string mode, string style)
+    {
+        Settings settings = Settings.Parse($$"""
+            {
+              "Mode":"{{mode}}", "Style":"{{style}}", "Color":"#102030",
+              "Thickness":31, "Opacity":48, "Interval":150, "CornerRadius":12,
+              "FocusDelay":25, "FadeIn":300, "TraceFocus":true,
+              "ExcludedProcesses":["notepad"], "ExcludedClasses":["CabinetWClass"]
+            }
+            """);
+
+        using var saved = JsonDocument.Parse(JsonSerializer.Serialize(settings));
+        Assert.IsFalse(saved.RootElement.TryGetProperty("Mode", out _));
+        Assert.IsFalse(saved.RootElement.TryGetProperty("Style", out _));
+        Assert.AreEqual("#102030", settings.Color);
+        Assert.AreEqual(31, settings.Thickness);
+        Assert.AreEqual(48, settings.Opacity);
+        Assert.AreEqual(150, settings.Interval);
+        Assert.AreEqual(12, settings.CornerRadius);
+        Assert.AreEqual(25, settings.FocusDelay);
+        Assert.AreEqual(300, settings.FadeIn);
+        Assert.IsTrue(settings.TraceFocus);
+        Assert.IsTrue(settings.IsExcluded("NOTEPAD", ""));
+        Assert.IsTrue(settings.IsExcluded("", "CabinetWClass"));
     }
 
     [TestMethod]
@@ -35,7 +65,6 @@ public sealed class SettingsTests
     [DataRow("""{"Thickness":0}""")]
     [DataRow("""{"Opacity":101}""")]
     [DataRow("""{"FadeIn":-1}""")]
-    [DataRow("""{"Mode":"Desktop"}""")]
     [DataRow("""{"Color":"blue"}""")]
     public void InvalidSettingValuesAreRejected(string json)
     {

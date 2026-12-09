@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 **See which window is active in Windows 11.**
 
-ActiveFocus is a free, open-source desktop utility for Windows 11 that makes the active window easier to spot with a glow along its top edge. On a multi-monitor setup, it can also highlight the display containing the active window.
+ActiveFocus is a free, open-source desktop utility for Windows 11 that makes the active window easier to spot by highlighting its top edge.
 
 **[Download ActiveFocus for Windows 11 (x64)](https://github.com/forrep/active-focus/releases/latest)**
 
@@ -12,13 +12,7 @@ ActiveFocus is a free, open-source desktop utility for Windows 11 that makes the
 
 ## Spot the active window at a glance
 
-Windows 11 can make it hard to tell which window has focus, especially when several are open side by side. ActiveFocus highlights the top of the active window so you can see where your next keystroke will go.
-
-## Highlight options
-
-- **Top glow** highlights the top edge of the window.
-- **Full border** outlines all four edges of the window.
-- **Active monitor** highlights the display containing the active window.
+Windows 11 offers few visual cues for which window is active. When you arrange windows across multiple monitors, it can be easy to lose track of where your next keystroke will go. ActiveFocus highlights the top edge of the active window so you can spot it at a glance.
 
 ## Download and run
 
@@ -40,20 +34,20 @@ ActiveFocus creates `%LOCALAPPDATA%\ActiveFocus\settings.json` on first run. To 
 
 | Setting | JSON key | Default | Description |
 | --- | --- | --- | --- |
-| **Highlight** | `Mode` | Active window | Active window (`Window`) highlights the focused window. Active monitor (`Monitor`) highlights the monitor containing it. |
-| **Style** | `Style` | Top glow | Top glow (`Glow`) draws a fading band along the top edge. Full border (`Border`) draws a solid outline around all four edges. |
 | **Color** | `Color` | `#397BFF` | Highlight color. Choose it with the color picker or enter a `#RRGGBB` value in JSON. |
-| **Thickness (px)** | `Thickness` | 20 px | Height of the glow band or width of the border. Range 1–60 px. |
-| **Glow opacity (%)** | `Opacity` | 70% | Maximum opacity of the glow. Range 1–100%. Applies to Top glow. |
+| **Thickness (px)** | `Thickness` | 20 px | Height of the glow band. Range 1–60 px. |
+| **Glow opacity (%)** | `Opacity` | 70% | Maximum opacity of the glow. Range 1–100%. |
 | **Polling interval (ms)** | `Interval` | 100 ms | How often ActiveFocus checks for changes while the highlight is stable. Range 50–1,000 ms. Shorter intervals check more frequently. |
-| **Glow corner radius (−1 for auto)** | `CornerRadius` | `-1` (auto) | Rounds the glow to match the active window’s top corners. Use `-1` for automatic detection, `0` for square corners, or `1`–`40` for a custom radius at 100% scaling. Applies when using Top glow with Active window. |
+| **Glow corner radius (−1 for auto)** | `CornerRadius` | `-1` (auto) | Rounds the glow to match the active window’s top corners. Use `-1` for automatic detection, `0` for square corners, or `1`–`40` for a custom radius at 100% scaling. |
 | **Focus delay (ms)** | `FocusDelay` | 0 ms | How long a newly detected target must remain active before highlighting begins. Range 0–2,000 ms. `0` adds no delay after detection. |
-| **Glow fade-in (ms)** | `FadeIn` | 200 ms | Time for the glow to reach its configured opacity. Range 0–2,000 ms. `0` disables the fade-in. Applies to Top glow. |
+| **Glow fade-in (ms)** | `FadeIn` | 200 ms | Time for the glow to reach its configured opacity. Range 0–2,000 ms. `0` disables the fade-in. |
 | **Process names** | `ExcludedProcesses` | Empty | Exact process names as shown in Foreground history, without `.exe`. |
 | **Window classes** | `ExcludedClasses` | Empty | Exact window class names as shown in Foreground history. |
 | **Log focus changes** | `TraceFocus` | Off | Records process names, window handles (HWNDs), and window classes in the local log. Window titles are omitted. |
 
-Enter one name per line. Matching ignores case. An exact match in either list suppresses the highlight in both Active window and Active monitor modes.
+Under **Exclusions**, enter one name per line. An exact match in either list hides the glow. Matching ignores case.
+
+### Troubleshooting
 
 Open **Foreground history…** in the **Exclusions** group to see which windows were recently in the foreground. Use the process names or window classes shown there to set up exclusions.
 

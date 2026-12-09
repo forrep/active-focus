@@ -16,7 +16,7 @@ If a running instance locks the build output, use a separate output directory su
 
 ## App behavior
 
-- `BorderApp.cs` manages focus detection, the click-through overlay, and the tray menu. Keep the overlay from taking keyboard focus or intercepting mouse input.
+- `GlowApp.cs` manages focus detection, the click-through Top Glow overlay, and the tray menu. Keep the overlay from taking keyboard focus or intercepting mouse input.
 - `SettingsDialog.cs` implements the settings UI. **Apply** saves without closing, **Save** saves and closes, and **Cancel** discards edits made since the last apply.
 - `Settings.cs` owns defaults, validation, and persistence. Settings live in `%LOCALAPPDATA%\ActiveFocus\settings.json`. Keep defaults, validation, the settings UI, and both READMEs aligned when changing a setting.
 
