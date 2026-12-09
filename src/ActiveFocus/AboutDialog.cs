@@ -38,7 +38,7 @@ internal sealed class AboutDialog : Form
         content.Controls.Add(new Label { Text = $"Version {version.ToString(3)}", AutoSize = true });
         content.Controls.Add(new Label
         {
-            Text = "Highlights the active window or monitor in Windows 11.",
+            Text = "Adds a subtle glow to the active window in Windows 11.",
             AutoSize = true,
             Margin = new Padding(3, 10, 3, 10)
         });

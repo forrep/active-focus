@@ -10,8 +10,6 @@ internal sealed class Settings
     private const string FileName = "settings.json";
 
     public Settings() { }
-    public string Mode { get; set; } = "Window";
-    public string Style { get; set; } = "Glow";
     public int Thickness { get; set; } = 20;
     public string Color { get; set; } = "#397BFF";
     public int Opacity { get; set; } = 70;
@@ -71,6 +69,7 @@ internal sealed class Settings
 
     internal static Settings Parse(string json)
     {
+        // Ignore obsolete Mode and Style keys from older releases.
         Settings s = JsonSerializer.Deserialize<Settings>(json, new JsonSerializerOptions
             { PropertyNameCaseInsensitive = true }) ?? throw new InvalidDataException("settings.json must contain an object.");
         s.Validate();
@@ -79,8 +78,6 @@ internal sealed class Settings
 
     void Validate()
     {
-        if (!Is(Mode, "Window") && !Is(Mode, "Monitor")) throw new InvalidDataException("Mode must be Window or Monitor.");
-        if (!Is(Style, "Glow") && !Is(Style, "Border")) throw new InvalidDataException("Style must be Glow or Border.");
         if (Color == null || !Regex.IsMatch(Color, @"\A#[0-9a-fA-F]{6}\z")) throw new InvalidDataException("Color must be #RRGGBB.");
         Range(nameof(Thickness), Thickness, 1, 60);
         Range(nameof(Opacity), Opacity, 1, 100);
@@ -89,7 +86,7 @@ internal sealed class Settings
         Range(nameof(FocusDelay), FocusDelay, 0, 2000);
         Range(nameof(FadeIn), FadeIn, 0, 2000);
     }
-    public static bool Is(string value, string expected) => string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);
+    static bool Is(string value, string expected) => string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);
     static void Range(string name, int value, int min, int max)
     {
         if (value < min || value > max) throw new InvalidDataException($"{name} must be between {min} and {max}.");

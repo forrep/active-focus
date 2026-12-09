@@ -22,7 +22,7 @@ internal static class Program
                 MessageBox.Show("ActiveFocus is already running.", "ActiveFocus");
                 return;
             }
-            BorderApp.Run(Settings.Load());
+            GlowApp.Run(Settings.Load());
         }
         catch (Exception ex)
         {

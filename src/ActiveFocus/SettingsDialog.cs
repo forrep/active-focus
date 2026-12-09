@@ -8,8 +8,6 @@ namespace ActiveFocus;
 
 internal sealed class SettingsDialog : Form
 {
-    readonly ComboBox mode;
-    readonly ComboBox style;
     readonly Button colorButton;
     readonly NumericUpDown thickness, opacity, interval, cornerRadius, focusDelay, fadeIn;
     readonly CheckBox traceFocus;
@@ -46,8 +44,6 @@ internal sealed class SettingsDialog : Form
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         Controls.Add(layout);
 
-        mode = Choice(Settings.Is(settings.Mode, "Window"), "Active window", "Active monitor");
-        style = Choice(Settings.Is(settings.Style, "Glow"), "Top glow", "Full border");
         overlayColor = ColorTranslator.FromHtml(settings.Color);
         colorButton = new Button { AutoSize = true };
         UpdateColorButton();
@@ -98,17 +94,15 @@ internal sealed class SettingsDialog : Form
         exclusionLayout.Controls.Add(history, 1, exclusionLayout.RowCount++);
         exclusions.Controls.Add(exclusionLayout);
 
-        AddRow(layout, "Highlight", mode);
-        AddRow(layout, "Style", style);
         AddRow(layout, "Color", colorButton);
         AddRow(layout, "Thickness (px)", thickness);
         AddRow(layout, "Glow opacity (%)", opacity);
-        AddRow(layout, "Polling interval (ms)", interval);
         AddRow(layout, "Glow corner radius (−1 for auto)", cornerRadius);
         AddRow(layout, "Focus delay (ms)", focusDelay);
         AddRow(layout, "Glow fade-in (ms)", fadeIn);
         layout.Controls.Add(exclusions, 0, layout.RowCount++);
         layout.SetColumnSpan(exclusions, 2);
+        AddRow(layout, "Polling interval (ms)", interval);
         AddRow(layout, "Diagnostics", traceFocus);
 
         var save = new Button { Text = "Save", AutoSize = true };
@@ -170,14 +164,6 @@ internal sealed class SettingsDialog : Form
         base.Dispose(disposing);
     }
 
-    static ComboBox Choice(bool firstSelected, string first, string second)
-    {
-        var choice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
-        choice.Items.AddRange(new object[] { first, second });
-        choice.SelectedIndex = firstSelected ? 0 : 1;
-        return choice;
-    }
-
     static NumericUpDown Number(int minimum, int maximum, int value) =>
         new NumericUpDown { Minimum = minimum, Maximum = maximum, Value = value, Width = 85 };
 
@@ -213,8 +199,6 @@ internal sealed class SettingsDialog : Form
     {
         var settings = new Settings
         {
-            Mode = mode.SelectedIndex == 0 ? "Window" : "Monitor",
-            Style = style.SelectedIndex == 0 ? "Glow" : "Border",
             Color = ColorHex,
             Thickness = (int)thickness.Value,
             Opacity = (int)opacity.Value,

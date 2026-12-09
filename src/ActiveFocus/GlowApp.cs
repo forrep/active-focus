@@ -6,7 +6,7 @@ using System.Text;
 using System.Windows.Forms;
 
 namespace ActiveFocus {
-    public sealed class BorderApp : IDisposable {
+    public sealed class GlowApp : IDisposable {
         [StructLayout(LayoutKind.Sequential)]
         internal struct RECT {
             public int Left, Top, Right, Bottom;
@@ -56,8 +56,6 @@ namespace ActiveFocus {
         static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string windowName);
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd, out RECT r);
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hwnd, ref POINT point);
-        [DllImport("user32.dll")] static extern int FillRect(IntPtr dc, ref RECT r, IntPtr brush);
-        [DllImport("user32.dll")] static extern bool InvalidateRect(IntPtr hwnd, IntPtr r, bool erase);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
@@ -69,14 +67,12 @@ namespace ActiveFocus {
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT r, int size);
         [DllImport("user32.dll", SetLastError=true)] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
         [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
-        [DllImport("gdi32.dll", SetLastError=true)] static extern IntPtr CreateSolidBrush(uint color);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
         [DllImport("user32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern ushort RegisterClass(ref WNDCLASS wc);
         [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool UnregisterClass(string name, IntPtr instance);
         [DllImport("user32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
         static extern IntPtr CreateWindowEx(uint ex, string cls, string name, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
         [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr DefWindowProc(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
-        [DllImport("user32.dll", SetLastError=true)] static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint key, byte alpha, uint flags);
         [DllImport("user32.dll", SetLastError=true)] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int cmd);
         [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr hwnd);
@@ -96,7 +92,6 @@ namespace ActiveFocus {
         const uint WINEVENT_OUTOFCONTEXT = 0;
         const uint GW_HWNDPREV = 3;
         const int ERROR_ACCESS_DENIED = 5, ERROR_INVALID_WINDOW_HANDLE = 1400;
-        readonly IntPtr[] bars = new IntPtr[4];
         readonly string className = "ActiveFocus_" + Guid.NewGuid().ToString("N");
         int thickness;
         Color color;
@@ -111,12 +106,11 @@ namespace ActiveFocus {
         IntPtr glow;
         int glowWidth, glowHeight, glowRadius, glowAlpha = -1;
         IntPtr glowDC, glowBitmap, glowPrevious;
-        bool glowMode, windowMode;
         Settings settings;
-        WindowProc proc; // Keep the native callback alive until all windows are destroyed.
+        WindowProc proc; // Keep the native callback alive until the overlay is destroyed.
         WinEventProc moveSizeProc;
         IntPtr moveSizeHook, movingWindow;
-        IntPtr instance, brush;
+        IntPtr instance;
         bool registered, visible, paused, editingSettings;
         RECT last;
         IntPtr lastForeground;
@@ -126,12 +120,10 @@ namespace ActiveFocus {
         Icon trayIcon;
         ContextMenuStrip menu;
 
-        BorderApp(Settings settings) => SetSettings(settings);
+        GlowApp(Settings settings) => SetSettings(settings);
 
         void SetSettings(Settings settings) {
             this.settings = settings;
-            windowMode = Settings.Is(settings.Mode, "Window");
-            glowMode = Settings.Is(settings.Style, "Glow");
             color = ColorTranslator.FromHtml(settings.Color);
             thickness = settings.Thickness;
             interval = settings.Interval;
@@ -146,27 +138,19 @@ namespace ActiveFocus {
             IntPtr previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
             if (previous == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
             try {
-                using var app = new BorderApp(settings);
+                using var app = new GlowApp(settings);
                 app.Initialize();
                 Application.Run();
             } finally { SetThreadDpiAwarenessContext(previous); }
         }
         void Initialize() {
             instance = GetModuleHandle(null);
-            brush = CreateBorderBrush(color);
             proc = HandleMessage;
             WNDCLASS wc = new WNDCLASS();
             wc.style = 0x0003; // CS_HREDRAW | CS_VREDRAW
             wc.lpfnWndProc = proc; wc.hInstance = instance; wc.lpszClassName = className;
             if (RegisterClass(ref wc) == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
             registered = true;
-            for (int i = 0; i < bars.Length; i++) {
-                bars[i] = CreateWindowEx(ExStyle, className, "", WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
-                if (bars[i] == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
-                if (!SetLayeredWindowAttributes(bars[i], 0, 255, 2)) throw new Win32Exception(Marshal.GetLastWin32Error());
-            }
-            // Separate HWND: SetLayeredWindowAttributes and UpdateLayeredWindow
-            // cannot be mixed on the same layered window without resetting its style.
             glow = CreateWindowEx(ExStyle, className, "", WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
             if (glow == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
             menu = new ContextMenuStrip();
@@ -175,7 +159,7 @@ namespace ActiveFocus {
             ToolStripMenuItem aboutItem = new ToolStripMenuItem("About…");
             ToolStripMenuItem exitItem = new ToolStripMenuItem("Exit");
             settingsItem.Click += delegate { OpenSettings(); };
-            pauseItem.Click += delegate { paused = !paused; pauseItem.Checked = paused; candidateEligible = false; if (paused) HideBars(); };
+            pauseItem.Click += delegate { paused = !paused; pauseItem.Checked = paused; candidateEligible = false; if (paused) HideGlow(); };
             aboutItem.Click += delegate {
                 using var dialogIcon = LoadAppIcon(SystemInformation.IconSize);
                 using var dialog = new AboutDialog { Icon = dialogIcon };
@@ -202,7 +186,7 @@ namespace ActiveFocus {
             UpdateTimerInterval();
         }
         static Icon LoadAppIcon(Size size) {
-            using var stream = typeof(BorderApp).Assembly.GetManifestResourceStream("ActiveFocus.ico");
+            using var stream = typeof(GlowApp).Assembly.GetManifestResourceStream("ActiveFocus.ico");
             return new Icon(stream, size);
         }
         void HandleMoveSize(IntPtr hook, uint eventType, IntPtr hwnd, int objectId,
@@ -212,7 +196,7 @@ namespace ActiveFocus {
                 if (hwnd != GetForegroundWindow()) return;
                 movingWindow = hwnd;
                 candidateEligible = false;
-                if (visible) HideBars();
+                if (visible) HideGlow();
             } else if (eventType == EVENT_SYSTEM_MOVESIZEEND && movingWindow == hwnd) {
                 movingWindow = IntPtr.Zero;
                 // Recheck focus and geometry on the next tick using the usual delay and fade.
@@ -223,54 +207,27 @@ namespace ActiveFocus {
             if (editingSettings) return;
             editingSettings = true;
             try {
-                HideBars();
+                HideGlow();
                 candidateEligible = false;
                 using var dialogIcon = LoadAppIcon(SystemInformation.IconSize);
                 using var dialog = new SettingsDialog(settings, ApplySettings, foregroundHistory) { Icon = dialogIcon };
                 dialog.ShowDialog();
             } finally { editingSettings = false; }
         }
-        static IntPtr CreateBorderBrush(Color color) {
-            uint rgb = (uint)(color.R | (color.G << 8) | (color.B << 16));
-            IntPtr brush = CreateSolidBrush(rgb);
-            if (brush == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
-            return brush;
-        }
         void ApplySettings(Settings next) {
-            IntPtr nextBrush = CreateBorderBrush(ColorTranslator.FromHtml(next.Color));
-            try {
-                next.Save();
-            } catch {
-                DeleteObject(nextBrush);
-                throw;
-            }
-
-            HideBars();
+            next.Save();
+            HideGlow();
             candidateEligible = false;
             ReleaseGlowBitmap();
-            DeleteObject(brush);
-            brush = nextBrush;
-            bool wasWindowMode = windowMode;
             SetSettings(next);
-            if (!wasWindowMode && windowMode) {
-                // The same overlay windows are reused in Active Window mode.
-                SetOverlayPosition(glow, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-                foreach (IntPtr bar in bars)
-                    SetOverlayPosition(bar, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-            }
-            foreach (IntPtr bar in bars) InvalidateRect(bar, IntPtr.Zero, true);
             UpdateTimerInterval();
         }
         IntPtr HandleMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp) {
             if (msg == 0x0084) return new IntPtr(-1); // WM_NCHITTEST: HTTRANSPARENT
             if (msg == 0x0021) return new IntPtr(3);  // WM_MOUSEACTIVATE: MA_NOACTIVATE
-            // Paint the bars with the current brush so Apply can change their color.
-            if (msg == 0x0014 && hwnd != glow && GetClientRect(hwnd, out RECT bounds))
-                return new IntPtr(FillRect(wp, ref bounds, brush)); // WM_ERASEBKGND
             return DefWindowProc(hwnd, msg, wp, lp);
         }
-        void HideBars() {
-            foreach (IntPtr bar in bars) if (bar != IntPtr.Zero) ShowWindow(bar, 0);
+        void HideGlow() {
             if (glow != IntPtr.Zero) ShowWindow(glow, 0);
             visible = false;
         }
@@ -344,9 +301,8 @@ namespace ActiveFocus {
             bool hasMonitor = monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info);
             if (hasMonitor && Covers(frame, info.Monitor) && ClientCoversMonitor(hwnd, info.Monitor))
                 return false;
-            if (!windowMode && !hasMonitor) return false;
 
-            if (windowMode && hasMonitor && frame.Top < info.Work.Top &&
+            if (hasMonitor && frame.Top < info.Work.Top &&
                 info.Work.Top > info.Monitor.Top && IsZoomed(hwnd)) {
                 // Explorer can report part of its maximized frame behind a top taskbar.
                 if (TryGetTopTaskbarBottom("Shell_TrayWnd", info, frame, out int bottom) ||
@@ -354,7 +310,7 @@ namespace ActiveFocus {
                     frame.Top = bottom;
             }
 
-            r = windowMode ? frame : info.Monitor;
+            r = frame;
             return r.Width >= 3 && r.Height >= 3;
         }
         static bool TryGetTopTaskbarBottom(string className, MONITORINFO info, RECT frame, out int bottom) {
@@ -393,31 +349,27 @@ namespace ActiveFocus {
             return Covers(screen, monitor);
         }
         static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
-        static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
 
         IntPtr GetOverlayPredecessor(IntPtr target) {
             // The overlay used to always use HWND_TOPMOST, which could draw the
             // highlight over unrelated windows already in front of the target.
             // Inserting it directly above the target preserves those windows' order.
-            // Use the window immediately above the target, skipping our own overlays.
+            // Use the window immediately above the target, skipping our own overlay.
             // A zero predecessor is HWND_TOP.
             IntPtr predecessor = GetWindow(target, GW_HWNDPREV);
-            while (predecessor != IntPtr.Zero && (predecessor == glow || Array.IndexOf(bars, predecessor) >= 0))
+            if (predecessor == glow && glow != IntPtr.Zero)
                 predecessor = GetWindow(predecessor, GW_HWNDPREV);
             return predecessor;
         }
-        bool PlaceOverlay(IntPtr overlay, IntPtr insertAfter, int x, int y, int w, int h) {
-            return SetOverlayPosition(overlay, insertAfter, x, y, w, h, SWP_SHOWWINDOW);
-        }
-        bool SetOverlayPosition(IntPtr overlay, IntPtr insertAfter, int x, int y, int w, int h, uint flags) {
+        bool SetGlowPosition(IntPtr insertAfter, int x, int y, int w, int h, uint flags) {
             uint positionFlags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | flags;
-            if (SetWindowPos(overlay, insertAfter, x, y, w, h, positionFlags))
+            if (SetWindowPos(glow, insertAfter, x, y, w, h, positionFlags))
                 return true;
             int error = Marshal.GetLastWin32Error();
-            if (error == ERROR_ACCESS_DENIED && insertAfter != HWND_TOPMOST && insertAfter != HWND_NOTOPMOST) {
+            if (error == ERROR_ACCESS_DENIED) {
                 // For example, positioning the overlay relative to Task Manager's Z-order
                 // neighbor can be denied while positioning it with HWND_TOPMOST succeeds.
-                if (SetWindowPos(overlay, HWND_TOPMOST, x, y, w, h, positionFlags))
+                if (SetWindowPos(glow, HWND_TOPMOST, x, y, w, h, positionFlags))
                     return true;
                 error = Marshal.GetLastWin32Error();
             }
@@ -425,21 +377,8 @@ namespace ActiveFocus {
             throw new Win32Exception(error);
         }
         void RestoreOverlayOrder(IntPtr target, IntPtr insertAfter) {
-            if (glowMode) {
-                if (GetWindow(target, GW_HWNDPREV) != glow)
-                    SetOverlayPosition(glow, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-                return;
-            }
-            IntPtr current = target;
-            foreach (IntPtr bar in bars) {
-                current = GetWindow(current, GW_HWNDPREV);
-                if (current != bar) {
-                    foreach (IntPtr overlay in bars)
-                        if (!SetOverlayPosition(overlay, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE))
-                            return;
-                    return;
-                }
-            }
+            if (GetWindow(target, GW_HWNDPREV) != glow)
+                SetGlowPosition(insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
         }
         // The desktop can reject drawing, or a Z-order neighbor can disappear between ticks.
         internal static bool IsRecoverableOverlayError(int error) =>
@@ -447,7 +386,7 @@ namespace ActiveFocus {
         // Corner preference is not the effective DWM clipping radius.
         // Approximate Windows 11 geometry, with a manual override for custom windows.
         int GetCornerRadius(IntPtr hwnd, RECT r) {
-            if (!windowMode || IsZoomed(hwnd) || cornerRadius == 0) return 0;
+            if (IsZoomed(hwnd) || cornerRadius == 0) return 0;
             uint dpi = GetDpiForWindow(hwnd);
             if (dpi == 0) dpi = 96;
             double scale = dpi / 96.0;
@@ -563,7 +502,7 @@ namespace ActiveFocus {
                 }
                 glowAlpha = alpha;
             }
-            return PlaceOverlay(glow, insertAfter, r.Left, r.Top, w, h);
+            return SetGlowPosition(insertAfter, r.Left, r.Top, w, h, SWP_SHOWWINDOW);
         }
         // Ease-out: visible quickly, then gently settle at the configured opacity.
         static int FadeAlpha(int elapsed, int duration) {
@@ -574,7 +513,7 @@ namespace ActiveFocus {
         void UpdateTimerInterval() {
             // Faster polling only while confirming focus or animating; return to
             // the configured polling rate once the target is stable.
-            bool transitioning = candidateEligible && (!candidateReady || (glowMode && glowAlpha < 255));
+            bool transitioning = candidateEligible && (!candidateReady || glowAlpha < 255);
             int desired = transitioning ? Math.Min(interval, 16) : interval;
             if (timer.Interval != desired) timer.Interval = desired;
         }
@@ -583,7 +522,7 @@ namespace ActiveFocus {
             bool changed = foreground != observedForeground;
             if (changed) {
                 // Never move the visible glow to an unconfirmed foreground HWND.
-                if (visible) HideBars();
+                if (visible) HideGlow();
                 observedForeground = foreground;
                 observedClass = ForegroundClass(foreground);
                 observedProcess = ForegroundProcess(foreground);
@@ -601,7 +540,7 @@ namespace ActiveFocus {
                     foregroundHistory[0] = foregroundHistory[0] with { ProcessName = observedProcess };
             }
             if (paused || (menu != null && menu.Visible)) {
-                if (visible) HideBars();
+                if (visible) HideGlow();
                 candidateEligible = false;
                 return;
             }
@@ -619,7 +558,7 @@ namespace ActiveFocus {
             }
             if (!eligible) {
                 candidateEligible = false;
-                if (visible) HideBars();
+                if (visible) HideGlow();
                 return;
             }
             if (!candidateEligible) {
@@ -632,31 +571,22 @@ namespace ActiveFocus {
                 candidateReady = true;
                 fadeSince = now;
             }
-            int radius = glowMode ? GetCornerRadius(foreground, r) : 0;
+            int radius = GetCornerRadius(foreground, r);
             // Recheck after querying metadata; focus may have changed meanwhile.
             if (GetForegroundWindow() != foreground) {
                 candidateEligible = false;
-                if (visible) HideBars();
+                if (visible) HideGlow();
                 return;
             }
-            int alpha = glowMode ? FadeAlpha(unchecked(now - fadeSince), fadeIn) : 255;
-            // A top-aligned taskbar can cover the highlight at the monitor's top edge.
-            IntPtr insertAfter = windowMode ? GetOverlayPredecessor(foreground) : HWND_TOPMOST;
+            int alpha = FadeAlpha(unchecked(now - fadeSince), fadeIn);
+            IntPtr insertAfter = GetOverlayPredecessor(foreground);
             if (visible && foreground == lastForeground && r.Same(last) && radius == lastRadius
-                && (!glowMode || alpha == glowAlpha)) {
-                if (windowMode) RestoreOverlayOrder(foreground, insertAfter);
+                && alpha == glowAlpha) {
+                RestoreOverlayOrder(foreground, insertAfter);
                 return;
             }
-            int t = Math.Min(thickness, Math.Min((r.Width - 1) / 2, (r.Height - 1) / 2));
-            // The border uses four narrow windows.
-            bool placed = glowMode
-                ? PlaceGlow(r, Math.Min(thickness, r.Height), radius, alpha, insertAfter)
-                : PlaceOverlay(bars[0], insertAfter, r.Left, r.Top, r.Width, t)
-                    && PlaceOverlay(bars[1], insertAfter, r.Left, r.Bottom - t, r.Width, t)
-                    && PlaceOverlay(bars[2], insertAfter, r.Left, r.Top + t, t, r.Height - 2*t)
-                    && PlaceOverlay(bars[3], insertAfter, r.Right - t, r.Top + t, t, r.Height - 2*t);
-            if (!placed) {
-                HideBars();
+            if (!PlaceGlow(r, Math.Min(thickness, r.Height), radius, alpha, insertAfter)) {
+                HideGlow();
                 candidateEligible = false;
                 return;
             }
@@ -668,11 +598,9 @@ namespace ActiveFocus {
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             trayIcon?.Dispose();
             if (menu != null) menu.Dispose();
-            foreach (IntPtr bar in bars) if (bar != IntPtr.Zero) DestroyWindow(bar);
             if (glow != IntPtr.Zero) DestroyWindow(glow);
             ReleaseGlowBitmap();
             if (registered) UnregisterClass(className, instance);
-            if (brush != IntPtr.Zero) DeleteObject(brush);
             GC.KeepAlive(proc);
             GC.KeepAlive(moveSizeProc);
         }
