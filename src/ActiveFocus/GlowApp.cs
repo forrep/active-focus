@@ -376,9 +376,14 @@ namespace ActiveFocus {
             if (IsRecoverableOverlayError(error)) return false;
             throw new Win32Exception(error);
         }
-        void RestoreOverlayOrder(IntPtr target, IntPtr insertAfter) {
-            if (GetWindow(target, GW_HWNDPREV) != glow)
-                SetGlowPosition(insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+        void RestoreOverlayOrder(IntPtr target) {
+            IntPtr predecessor = GetWindow(target, GW_HWNDPREV);
+            // Sharing indicators can sit between the target and the glow.
+            // Reorder only if the glow is no longer above the target.
+            for (IntPtr window = predecessor; window != IntPtr.Zero; window = GetWindow(window, GW_HWNDPREV)) {
+                if (window == glow) return;
+            }
+            SetGlowPosition(predecessor, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
         }
         // The desktop can reject drawing, or a Z-order neighbor can disappear between ticks.
         internal static bool IsRecoverableOverlayError(int error) =>
@@ -579,12 +584,12 @@ namespace ActiveFocus {
                 return;
             }
             int alpha = FadeAlpha(unchecked(now - fadeSince), fadeIn);
-            IntPtr insertAfter = GetOverlayPredecessor(foreground);
             if (visible && foreground == lastForeground && r.Same(last) && radius == lastRadius
                 && alpha == glowAlpha) {
-                RestoreOverlayOrder(foreground, insertAfter);
+                RestoreOverlayOrder(foreground);
                 return;
             }
+            IntPtr insertAfter = GetOverlayPredecessor(foreground);
             if (!PlaceGlow(r, Math.Min(thickness, r.Height), radius, alpha, insertAfter)) {
                 HideGlow();
                 candidateEligible = false;
