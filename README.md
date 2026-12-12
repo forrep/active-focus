@@ -49,7 +49,7 @@ Under **Exclusions**, enter one name per line. An exact match in either list hid
 
 ### Troubleshooting
 
-Open **Foreground history…** in the **Exclusions** group to see which windows were recently in the foreground. Use the process names or window classes shown there to set up exclusions.
+Open **Foreground history…** under **Exclusions** to see recently active windows. Select a **Process** or **Window class** cell and click **Add to exclusions**. Choose **Apply** or **Save** in Settings to activate the rule.
 
 Turn on **Log focus changes** to record focus changes in `%LOCALAPPDATA%\ActiveFocus\activefocus.log`.
 

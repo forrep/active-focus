@@ -49,7 +49,7 @@ Windows 11 は視覚的にアクティブウィンドウを判別する方法が
 
 ### トラブルシューティング
 
-**Exclusions** グループ内の **Foreground history…** を開くと、直近でフォアグラウンドになったウィンドウの履歴を確認できます。表示されたプロセス名、ウィンドウクラスを元に必要に応じて Exclusions を設定します。
+**Exclusions** の **Foreground history…** を開くと、最近アクティブになったウィンドウの履歴を確認できます。**Process** または **Window class** のセルを選び、**Add to exclusions** を押すと、対応する除外欄に追加されます。設定画面で **Apply** または **Save** を押すと反映されます。
 
 **Log focus changes** をオンにすると `%LOCALAPPDATA%\ActiveFocus\activefocus.log` に書き込まれます。
 

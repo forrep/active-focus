@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace ActiveFocus;
@@ -17,6 +18,9 @@ internal sealed class SettingsDialog : Form
     ForegroundHistoryDialog historyDialog;
 
     Color overlayColor;
+    Settings saved;
+    readonly Button save = new Button { Text = "Save", AutoSize = true };
+    readonly Button apply = new Button { Text = "Apply", AutoSize = true };
 
     internal SettingsDialog(Settings settings, Action<Settings> applySettings,
         BindingList<ForegroundObservation> foregroundHistory)
@@ -105,13 +109,18 @@ internal sealed class SettingsDialog : Form
         AddRow(layout, "Polling interval (ms)", interval);
         AddRow(layout, "Diagnostics", traceFocus);
 
-        var save = new Button { Text = "Save", AutoSize = true };
+        saved = ReadSettings();
+        foreach (var input in new Control[] { colorButton, thickness, opacity, interval, cornerRadius,
+            focusDelay, fadeIn, excludedProcesses, excludedClasses })
+            input.TextChanged += UpdateButtons;
+        traceFocus.CheckedChanged += UpdateButtons;
+        UpdateButtons(this, EventArgs.Empty);
+
         save.Click += (_, _) =>
         {
             if (ApplyChanges())
                 DialogResult = DialogResult.OK;
         };
-        var apply = new Button { Text = "Apply", AutoSize = true };
         apply.Click += (_, _) => ApplyChanges();
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
         AcceptButton = save;
@@ -154,8 +163,22 @@ internal sealed class SettingsDialog : Form
             historyDialog.Activate();
             return;
         }
-        historyDialog = new ForegroundHistoryDialog(foregroundHistory) { Icon = Icon };
+        historyDialog = new ForegroundHistoryDialog(foregroundHistory,
+            name => AddExclusion(excludedProcesses, name),
+            name => AddExclusion(excludedClasses, name)) { Icon = Icon };
         historyDialog.Show(this);
+    }
+
+    static void AddExclusion(TextBox box, string name)
+    {
+        name = name.Trim();
+        if (Array.Exists(ReadExclusions(box), entry => string.Equals(entry, name, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        if (box.TextLength > 0 && !box.Text.EndsWith('\n'))
+            box.AppendText(Environment.NewLine);
+        box.AppendText(name);
+        box.ScrollToCaret();
     }
 
     protected override void Dispose(bool disposing)
@@ -195,9 +218,27 @@ internal sealed class SettingsDialog : Form
         colorButton.ForeColor = overlayColor.GetBrightness() < 0.5 ? Color.White : Color.Black;
     }
 
-    bool ApplyChanges()
+    void UpdateButtons(object sender, EventArgs e)
     {
-        var settings = new Settings
+        // Reading NumericUpDown.Value while typing commits partial input.
+        static bool Changed(NumericUpDown input, int original) =>
+            int.TryParse(input.Text, out int value) && Math.Clamp(value, input.Minimum, input.Maximum) != original;
+
+        save.Enabled = apply.Enabled = ColorHex != saved.Color
+            || Changed(thickness, saved.Thickness)
+            || Changed(opacity, saved.Opacity)
+            || Changed(interval, saved.Interval)
+            || Changed(cornerRadius, saved.CornerRadius)
+            || Changed(focusDelay, saved.FocusDelay)
+            || Changed(fadeIn, saved.FadeIn)
+            || traceFocus.Checked != saved.TraceFocus
+            || !ReadExclusions(excludedProcesses).SequenceEqual(saved.ExcludedProcesses)
+            || !ReadExclusions(excludedClasses).SequenceEqual(saved.ExcludedClasses);
+    }
+
+    Settings ReadSettings()
+    {
+        return new Settings
         {
             Color = ColorHex,
             Thickness = (int)thickness.Value,
@@ -210,9 +251,16 @@ internal sealed class SettingsDialog : Form
             ExcludedProcesses = ReadExclusions(excludedProcesses),
             ExcludedClasses = ReadExclusions(excludedClasses)
         };
+    }
+
+    bool ApplyChanges()
+    {
+        var settings = ReadSettings();
         try
         {
             applySettings(settings);
+            saved = settings;
+            UpdateButtons(this, EventArgs.Empty);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
